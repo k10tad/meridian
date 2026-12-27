@@ -14,6 +14,7 @@
         try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (_) { return fallback; }
     }
 
+    function finite(value) { return value === null || value === undefined || value === "" ? NaN : Number(value); }
     function average(values) {
         const valid = values.filter(Number.isFinite);
         if (!valid.length) return null;
@@ -31,7 +32,7 @@
         return read("meridianWeatherLocation", null);
     }
 
-    function mergeHistory(data) {
+    function mergeHistory(data, key) {
         const hourly = data && data.hourly;
         if (!hourly || !Array.isArray(hourly.time)) throw new Error("Historical weather is missing hourly data.");
         const buckets = {};
@@ -39,21 +40,22 @@
         hourly.time.forEach(function (stamp, index) {
             const dateKey = String(stamp).slice(0, 10);
             if (!buckets[dateKey]) buckets[dateKey] = { pressure: [], humidity: [], temp: [] };
-            buckets[dateKey].pressure.push(Number(hourly.pressure_msl && hourly.pressure_msl[index]));
-            buckets[dateKey].humidity.push(Number(hourly.relative_humidity_2m && hourly.relative_humidity_2m[index]));
-            buckets[dateKey].temp.push(Number(hourly.temperature_2m && hourly.temperature_2m[index]));
+            buckets[dateKey].pressure.push(finite(hourly.pressure_msl && hourly.pressure_msl[index]));
+            buckets[dateKey].humidity.push(finite(hourly.relative_humidity_2m && hourly.relative_humidity_2m[index]));
+            buckets[dateKey].temp.push(finite(hourly.temperature_2m && hourly.temperature_2m[index]));
         });
 
         const history = read(HISTORY_KEY, {});
         Object.keys(buckets).forEach(function (dateKey) {
-            const pressureValues = buckets[dateKey].pressure.filter(Number.isFinite);
+            const pressureValues = buckets[dateKey].pressure.filter(v => Number.isFinite(v) && v > 0);
             const pressureMean = average(pressureValues);
             if (!Number.isFinite(pressureMean)) return;
             const old = history[dateKey] || {};
+            if (old.locationKey && old.locationKey !== key) return;
             const humidity = average(buckets[dateKey].humidity);
             const temp = average(buckets[dateKey].temp);
             history[dateKey] = Object.assign({}, old, {
-                pressure: Math.round(pressureMean),
+                locationKey: key, pressure: Math.round(pressureMean),
                 pressureMean: Number(pressureMean.toFixed(1)),
                 pressureMin: Math.round(Math.min.apply(null, pressureValues)),
                 pressureMax: Math.round(Math.max.apply(null, pressureValues)),
@@ -73,7 +75,7 @@
     }
 
     function fetchHistory(force) {
-        if (request) return request;
+        if (request) return request.then(result => force ? fetchHistory(false) : result);
         const location = currentLocation();
         if (!location || !Number.isFinite(Number(location.latitude)) || !Number.isFinite(Number(location.longitude))) {
             return Promise.resolve(false);
@@ -109,7 +111,8 @@
             if (!response.ok) throw new Error("Historical weather HTTP " + response.status);
             return response.json();
         }).then(function (data) {
-            const history = mergeHistory(data);
+            if (!currentLocation() || locationKey(currentLocation()) !== key) return false;
+            const history = mergeHistory(data, key);
             localStorage.setItem(META_KEY, JSON.stringify({
                 locationKey: key,
                 fetchedAt: Date.now(),
@@ -133,4 +136,5 @@
     window.addEventListener("meridianWeatherLocationChanged", function () { fetchHistory(true); });
     window.addEventListener("meridianBootCompleted", function () { fetchHistory(false); }, { once: true });
     window.setTimeout(function () { fetchHistory(false); }, 1200);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchHistory(false); });
 })();

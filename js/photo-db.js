@@ -91,13 +91,9 @@
                 return;
             }
 
-            request.addEventListener("success", function () {
-                resolve(request.result);
-            });
-
-            request.addEventListener("error", function () {
-                reject(request.error);
-            });
+            transaction.addEventListener("complete", function () { resolve(request.result); });
+            transaction.addEventListener("abort", function () { reject(transaction.error || request.error || new Error("Storage transaction aborted")); });
+            transaction.addEventListener("error", function () { reject(transaction.error || request.error || new Error("Storage transaction failed")); });
         });
     }
 
@@ -168,6 +164,31 @@
         });
     }
 
+    async function writeBatch(storeName, changes, beforeCommit) {
+        const database = await openDatabase();
+        return new Promise((resolve, reject) => {
+            const tx = database.transaction(storeName, "readwrite");
+            const store = tx.objectStore(storeName);
+            let failure = null;
+            tx.oncomplete = () => resolve();
+            tx.onabort = () => reject(failure || tx.error || new Error("Storage transaction aborted"));
+            function fail(error) { failure = error; try { tx.abort(); } catch (_) { reject(error); } }
+            try {
+                const requests = changes.map(change => change.remove ? store.delete(change.id) : change.add ? store.add(change.value) : store.put(change.value));
+                if (!requests.length) {
+                    // Keep a transaction request active while the synchronous callback runs.
+                    requests.push(store.count());
+                }
+                let pending = requests.length;
+                requests.forEach(request => request.onsuccess = () => {
+                    if (--pending === 0 && beforeCommit) { try { beforeCommit(); } catch (error) { fail(error); } }
+                });
+            } catch (error) { fail(error); }
+        });
+    }
+    function writeAssets(changes, beforeCommit) { return writeBatch(ASSET_STORE_NAME, changes, beforeCommit); }
+    function addPhotoBatch(records) { return writeBatch(STORE_NAME, records.map(value => ({ add:true, value }))); }
+
     window.MeridianPhotoDB = {
         dbName: DB_NAME,
         dbVersion: DB_VERSION,
@@ -182,6 +203,8 @@
         delete: deletePhoto,
         getAsset: getAsset,
         putAsset: putAsset,
+        writeAssets: writeAssets,
+        addPhotoBatch: addPhotoBatch,
         deleteAsset: deleteAsset
     };
 })();

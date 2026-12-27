@@ -125,27 +125,35 @@
     }
     function tick() {
         if (!running) return render();
-        remaining = Math.max(0, (endAt - Date.now()) / 1000);
-        if (remaining > 0) return render();
-        window.MeridianSounds?.play("alarm");
-        vibrate([160, 80, 160]);
-        if (phase === "work" && rest > 0 && round < rounds) { phase = "rest"; remaining = rest; endAt = Date.now() + rest * 1000; message.textContent = "Recover. Keep the next round controlled."; }
-        else if (round < rounds) { round += 1; phase = "work"; remaining = work; endAt = Date.now() + work * 1000; message.textContent = "Round " + round + "."; }
-        else { stop(false); releaseWakeLock(); remaining = 0; message.textContent = "Session complete. Record it when ready."; }
+        const now = Date.now();
+        let transitioned = false;
+        while (running && now >= endAt) {
+            transitioned = true;
+            if (phase === "work" && rest > 0 && round < rounds) {
+                phase = "rest"; endAt += rest * 1000; message.textContent = "Recover. Keep the next round controlled.";
+            } else if (round < rounds) {
+                round += 1; phase = "work"; endAt += work * 1000; message.textContent = "Round " + round + ".";
+            } else {
+                remaining = 0; stop(false); releaseWakeLock(); message.textContent = "Session complete. Record it when ready.";
+            }
+        }
+        if (running) remaining = Math.max(0, (endAt - now) / 1000);
+        if (transitioned) { window.MeridianSounds?.play("alarm"); vibrate([160,80,160]); }
         render();
     }
     function start() { if (remaining <= 0) reset(); running = true; startedAt = Date.now(); endAt = Date.now() + remaining * 1000; timer = window.setInterval(tick, 250); requestWakeLock(); vibrate(60); message.textContent = "Session active."; render(); }
     function stop(addElapsed) { if (addElapsed && running && startedAt) accumulated += Math.max(0, (Date.now() - startedAt) / 1000); running = false; startedAt = 0; window.clearInterval(timer); timer = null; render(); }
-    function pause() { if (!running) return; remaining = Math.max(0, (endAt - Date.now()) / 1000); stop(false); releaseWakeLock(); vibrate(40); message.textContent = "Paused."; }
+    function pause() { if (!running) return; tick(); if (!running) return; stop(false); releaseWakeLock(); vibrate(40); message.textContent = "Paused."; }
     function reset() { stop(false); releaseWakeLock(); phase = "work"; round = 1; sets = 0; accumulated = 0; startedAt = 0; remaining = work; message.textContent = mode.charAt(0).toUpperCase() + mode.slice(1) + " is ready."; render(); }
     function finish() {
+        if (running) tick();
         const elapsed = Math.max(0, ((round - 1) * work) + (phase === "rest" ? work : work - remaining));
         stop(false);
         if (elapsed < 3 && sets === 0) { message.textContent = "Start the session before recording."; return; }
         const logs = loadLogs();
         logs.push({ id: Date.now().toString(36), date: new Date().toISOString(), mode: mode, durationSeconds: Math.round(elapsed), rounds: mode === "boxing" ? round : null, sets: null });
         saveLogs(logs);
-        if (mode === "boxing") { try { const key = "meridianHealthLog_" + new Date().toDateString(); const health = JSON.parse(localStorage.getItem(key)) || {}; health.boxing = true; health.date = new Date().toDateString(); localStorage.setItem(key, JSON.stringify(health)); } catch (_) {} }
+        if (mode === "boxing") { try { const key = "meridianHealthLog_" + new Date().toDateString(); const health = JSON.parse(localStorage.getItem(key)) || {}; health.boxing = true; health.date = new Date().toDateString(); localStorage.setItem(key, JSON.stringify(health)); window.dispatchEvent(new Event("meridianTrainingLogged")); } catch (_) {} }
         if (typeof completeMission === "function") completeMission("focus");
         window.MeridianSounds?.play("record"); message.textContent = "Training recorded."; renderHistory(); reset();
     }

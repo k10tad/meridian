@@ -47,7 +47,9 @@ function commanderDifferenceInDays(a, b) {
 }
 
 function commanderReadWeather() {
-    return commanderSafeJsonRead("meridianWeather", null);
+    const weather = commanderSafeJsonRead("meridianWeather", null);
+    const now = Date.now();
+    return weather && !weather.stale && Number.isFinite(weather.pressure) && weather.pressure > 0 && now >= weather.savedAt && now - weather.savedAt < 30*60000 ? weather : null;
 }
 
 function commanderReadHealth() {
@@ -58,6 +60,7 @@ function commanderReadHealth() {
 }
 
 function commanderReadMedicationAlert() {
+    if (window.MeridianMedicationKnowledge?.readLatest) return window.MeridianMedicationKnowledge.readLatest();
     // Medication speech is session-only. Closing the app/tab clears it.
     try {
         localStorage.removeItem("meridianMedicationAlert");

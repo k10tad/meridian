@@ -40,10 +40,7 @@ function initializeRelationship(){
 
     if(saved){
 
-        Object.assign(
-            relationship,
-            JSON.parse(saved)
-        );
+        try { const value=JSON.parse(saved); if(value&&typeof value==="object"&&!Array.isArray(value)) Object.assign(relationship,value); } catch (_) {}
 
     }else{
 
@@ -171,3 +168,11 @@ function addTrust(value, awardKey){
 
 initializeRelationship();
 
+
+function syncRelationshipDay() {
+    const today=new Date().toDateString();
+    if(relationship.trustDate!==today) { relationship.trustDate=today; relationship.trustToday=0; relationship.dailyAwards={}; saveRelationship(); }
+    renderRelationship();
+}
+window.setInterval(syncRelationshipDay,15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncRelationshipDay();});

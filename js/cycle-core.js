@@ -110,7 +110,8 @@
 
     function getStats(data) {
         const source = data && Array.isArray(data.records) ? data : safeRead();
-        const records = getRecords(source);
+        const today = dateKey(new Date());
+        const records = getRecords(source).filter(record => record.start <= today).map(record => ({ ...record, end: record.end && record.end <= today ? record.end : null }));
         const intervals = [];
         for (let index = 1; index < records.length; index += 1) {
             const interval = diffDays(records[index].start, records[index - 1].start);
@@ -137,6 +138,7 @@
         const next = last ? addDays(last.start, typicalDays) : null;
         const forecastStart = next ? addDays(next, -uncertainty) : null;
         const forecastEnd = next ? addDays(next, uncertainty) : null;
+        const overdue = Boolean(forecastEnd && today > forecastEnd);
         const pmsDays = Math.min(10, Math.max(3, Number(source.settings && source.settings.pmsDays) || 7));
         const confidence = confidenceFor(recentIntervals.length, variability);
 
@@ -152,6 +154,7 @@
             next: next,
             forecastStart: forecastStart,
             forecastEnd: forecastEnd,
+            overdue: overdue,
             currentPeriodForecastEnd: last && !last.end ? addDays(last.start, periodDays - 1) : null,
             predictedPeriodEnd: next ? addDays(next, periodDays - 1) : null,
             pmsDays: pmsDays,
@@ -165,6 +168,7 @@
     function recordedPeriodFor(key, stats) {
         const today = dateKey(new Date());
         return stats.records.find(function (record) {
+            if (key > today) return false;
             if (record.end) return between(key, record.start, record.end);
             const elapsed = diffDays(key, record.start);
             return elapsed !== null && elapsed >= 0 && elapsed <= 13 && key <= today;

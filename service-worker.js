@@ -3,7 +3,7 @@
 // Commander image refresh
 //========================
 
-const MERIDIAN_SW_VERSION = "meridian-runtime-5.5.1-lunar-calendar";
+const MERIDIAN_SW_VERSION = "meridian-runtime-5.5.2-data-integrity";
 const MERIDIAN_ROOT = new URL("./", self.location.href).pathname;
 
 self.addEventListener("install", function () {
@@ -14,7 +14,7 @@ self.addEventListener("activate", function (event) {
     event.waitUntil(
         Promise.all([
             self.clients.claim(),
-            self.registration.pushManager.getSubscription().then(function (subscription) {
+            Promise.resolve(self.registration.pushManager?.getSubscription()).then(function (subscription) {
                 return subscription ? subscription.unsubscribe() : false;
             }).catch(function () { return false; }),
             caches.keys().then(function (cacheNames) {

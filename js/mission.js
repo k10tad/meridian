@@ -17,11 +17,14 @@ function getMissionKey() {
     return "meridianMission_" + new Date().toDateString();
 }
 
+let missionDate = null;
 function loadMission() {
+    missionDate = getMissionKey();
+    Object.keys(missionItems).forEach(key => missionItems[key] = false);
     const saved = localStorage.getItem(getMissionKey());
 
     if (saved) {
-        Object.assign(missionItems, JSON.parse(saved));
+        try { const record = JSON.parse(saved); Object.keys(missionItems).forEach(key => missionItems[key] = record?.[key] === true); } catch (_) {}
     }
 
     renderMission();
@@ -32,6 +35,7 @@ function saveMission() {
 }
 
 function completeMission(type) {
+    if (missionDate !== getMissionKey()) loadMission();
     if (!missionItems.hasOwnProperty(type)) return;
     if (missionItems[type]) return;
 
@@ -85,3 +89,7 @@ function updateMissionLabel(id, done, label) {
 }
 
 loadMission();
+
+function syncMissionDay() { if (missionDate !== getMissionKey()) loadMission(); }
+window.setInterval(syncMissionDay, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syncMissionDay(); });

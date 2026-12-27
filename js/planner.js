@@ -504,6 +504,7 @@ function deletePlan(index) {
 
 function addCycleStart() {
     const key = getDateKey(selectedDate);
+    if (key > getDateKey(new Date())) { alert("未来の日付は記録できない。"); return; }
     const cycle = getCycleData();
 
     const exists = cycle.records.some(function (record) {
@@ -529,6 +530,7 @@ function addCycleStart() {
 
 function setCycleEnd() {
     const key = getDateKey(selectedDate);
+    if (key > getDateKey(new Date())) { alert("未来の日付は記録できない。"); return; }
     const cycle = getCycleData();
 
     if (cycle.records.length === 0) {
@@ -620,9 +622,9 @@ function renderCycleInfo() {
         }
     } else {
         if (lastPeriodDate) lastPeriodDate.textContent = formatShortDateFromKey(last.start);
-        if (nextPeriodDate) nextPeriodDate.textContent = formatShortDateFromKey(nextKey) + "ごろ";
+        if (nextPeriodDate) nextPeriodDate.textContent = formatShortDateFromKey(nextKey) + (stats?.overdue ? "（予測期間を超過）" : "ごろ");
         if (averageCycleDays) averageCycleDays.textContent = average + "日";
-        if (cycleNextHeadline) cycleNextHeadline.textContent = formatShortDateFromKey(nextKey) + "ごろ";
+        if (cycleNextHeadline) cycleNextHeadline.textContent = formatShortDateFromKey(nextKey) + (stats?.overdue ? "（予測期間を超過）" : "ごろ");
         if (stats) {
             if (cycleVariability) cycleVariability.textContent = stats.intervalCount > 1 ? stats.variability + "日幅" : "記録待ち";
             if (cycleDuration) cycleDuration.textContent = stats.periodDays + "日";
@@ -631,7 +633,7 @@ function renderCycleInfo() {
                 cycleConfidenceBadge.dataset.confidence = stats.confidence.key;
             }
             if (cycleForecastMessage) {
-                cycleForecastMessage.textContent = stats.intervalCount === 0
+                cycleForecastMessage.textContent = stats.overdue ? "予測期間を過ぎている。新しい開始日を記録するまで、次の周期は確定しない。" : stats.intervalCount === 0
                     ? "まだ1周期だけだ。28日を仮の基準にしているから、日付は目安として見ろ。"
                     : "直近" + stats.intervalCount + "周期の間隔から、" +
                         formatShortDateFromKey(stats.forecastStart) + "〜" + formatShortDateFromKey(stats.forecastEnd) +

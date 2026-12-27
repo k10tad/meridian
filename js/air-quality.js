@@ -34,14 +34,15 @@
         return { label: "VERY POOR", key: "very-poor" };
     }
 
+    function finite(value) { return value === null || value === undefined || value === "" ? NaN : Number(value); }
     function number(value, digits) {
-        const parsed = Number(value);
+        const parsed = finite(value);
         if (!Number.isFinite(parsed)) return "--";
         return digits ? parsed.toFixed(digits) : String(Math.round(parsed));
     }
 
     function pm25Category(value) {
-        const pm = Number(value);
+        const pm = finite(value);
         if (!Number.isFinite(pm)) return { label: "判定待ち", level: 0 };
         if (pm <= 15) return { label: "少ない", level: 0 };
         if (pm <= 35) return { label: "やや多い", level: 1 };
@@ -50,7 +51,7 @@
     }
 
     function uvCategory(value) {
-        const uv = Number(value);
+        const uv = finite(value);
         if (!Number.isFinite(uv)) return { label: "判定待ち", level: 0 };
         if (uv < 3) return { label: "弱い", level: 0 };
         if (uv < 6) return { label: "中程度", level: 1 };
@@ -74,10 +75,11 @@
         else if (uv.level >= 2) notes.push("今日は紫外線が強い。外へ出るなら対策してから行け。");
         else if (uv.level >= 1) notes.push("紫外線は中程度だ。長く外にいるなら対策しておけ。");
 
+        if (![current.us_aqi,current.pm2_5,current.uv_index].every(value => Number.isFinite(finite(value)))) notes.push("大気・紫外線の一部は判定待ちだ。");
         if (!notes.length) notes.push("大気と紫外線は落ち着いている。通常の範囲で動ける。");
 
         return {
-            aqi: category(Number(current.us_aqi)),
+            aqi: category(finite(current.us_aqi)),
             pm25: pm,
             uv: uv,
             advice: notes.join(" "),
@@ -90,12 +92,12 @@
         const dateKey = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
         const history = read(HISTORY_KEY, {});
         history[dateKey] = {
-            aqi: Number(current.us_aqi),
-            pm2_5: Number(current.pm2_5),
-            pm10: Number(current.pm10),
-            ozone: Number(current.ozone),
-            dust: Number(current.dust),
-            uv: Number(current.uv_index),
+            aqi: finite(current.us_aqi),
+            pm2_5: finite(current.pm2_5),
+            pm10: finite(current.pm10),
+            ozone: finite(current.ozone),
+            dust: finite(current.dust),
+            uv: finite(current.uv_index),
             savedAt: Date.now()
         };
         const trimmed = {};
@@ -105,7 +107,7 @@
 
     function render(current, stale) {
         if (!current) return false;
-        const aqi = Number(current.us_aqi);
+        const aqi = finite(current.us_aqi);
         const state = category(aqi);
         const report = assessment(current);
         if (statusElement) {
@@ -119,7 +121,7 @@
         }
         if (adviceElement) {
             const details = ["AQI " + number(aqi), "PM10 " + number(current.pm10, 1)];
-            if (Number(current.dust) >= 10) details.push("黄砂 " + number(current.dust));
+            if (finite(current.dust) >= 10) details.push("黄砂 " + number(current.dust));
             adviceElement.textContent = report.advice + " " + details.join(" · ");
         }
         return true;
@@ -134,8 +136,13 @@
         if (adviceElement) adviceElement.textContent = "登録地点の大気情報を確認している。";
     }
 
+    function dateAt(place, epoch) {
+        try { return new Intl.DateTimeFormat("en-CA", {timeZone: place.timezone === "auto" ? undefined : place.timezone, year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(epoch)); }
+        catch (_) { return new Date(epoch).toDateString(); }
+    }
+    function validCache(cache, place) { return Boolean(cache?.current&&cache.locationKey===locationKey(place)&&Date.now()>=finite(cache.savedAt)&&Date.now()-finite(cache.savedAt)<FRESH_MS&&dateAt(place,cache.savedAt)===dateAt(place,Date.now())); }
     function fetchAirQuality(force) {
-        if (request) return request;
+        if (request) return request.then(result => force ? fetchAirQuality(false) : result);
         const place = location();
         if (!place || !Number.isFinite(Number(place.latitude)) || !Number.isFinite(Number(place.longitude))) {
             renderStandby();
@@ -143,7 +150,7 @@
         }
         const key = locationKey(place);
         const cache = read(CACHE_KEY, null);
-        if (!force && cache && cache.locationKey === key && Date.now() - Number(cache.savedAt || 0) < FRESH_MS) {
+        if (!force && validCache(cache,place)) {
             render(cache.current, false);
             window.dispatchEvent(new CustomEvent("meridianAirQualityUpdated", { detail: assessment(cache.current) }));
             return Promise.resolve(true);
@@ -168,12 +175,13 @@
         }).then(function (data) {
             if (!data.current) throw new Error("Air quality current data missing");
             const hourlyUv = data.hourly && Array.isArray(data.hourly.uv_index)
-                ? data.hourly.uv_index.map(Number).filter(Number.isFinite)
+                ? data.hourly.uv_index.map(finite).filter(Number.isFinite)
                 : [];
             const current = Object.assign({}, data.current, {
-                uv_current: Number(data.current.uv_index),
-                uv_index: hourlyUv.length ? Math.max.apply(null, hourlyUv) : Number(data.current.uv_index)
+                uv_current: finite(data.current.uv_index),
+                uv_index: hourlyUv.length ? Math.max.apply(null, hourlyUv) : finite(data.current.uv_index)
             });
+            if (!location() || locationKey(location()) !== key) return false;
             const saved = { savedAt: Date.now(), locationKey: key, current: current };
             localStorage.setItem(CACHE_KEY, JSON.stringify(saved));
             saveDailySnapshot(current);
@@ -181,10 +189,11 @@
             window.dispatchEvent(new CustomEvent("meridianAirQualityUpdated", { detail: assessment(current) }));
             return true;
         }).catch(function (error) {
-            if (cache && cache.locationKey === key && cache.current) {
+            if (!location() || locationKey(location()) !== key) return false;
+            if (validCache(cache,place)) {
                 render(cache.current, true);
                 window.dispatchEvent(new CustomEvent("meridianAirQualityUpdated", { detail: assessment(cache.current) }));
-            } else renderStandby();
+            } else { renderStandby(); window.dispatchEvent(new CustomEvent("meridianAirQualityUpdated", {detail:null})); }
             console.warn("Meridian air quality standby:", error);
             return false;
         }).finally(function () {
@@ -199,12 +208,13 @@
         getAssessment: function () {
             const place = location();
             const cache = read(CACHE_KEY, null);
-            if (!place || !cache || cache.locationKey !== locationKey(place)) return null;
+            if (!place || !validCache(cache,place)) return null;
             return assessment(cache.current);
         }
     };
-    window.addEventListener("meridianWeatherLocationChanged", function () { fetchAirQuality(true); });
+    window.addEventListener("meridianWeatherLocationChanged", function () { renderStandby(); fetchAirQuality(true); });
     window.addEventListener("meridianBootCompleted", function () { fetchAirQuality(false); }, { once: true });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) fetchAirQuality(false); });
     window.setTimeout(function () { fetchAirQuality(false); }, 900);
+    window.setInterval(() => fetchAirQuality(false), FRESH_MS);
 })();

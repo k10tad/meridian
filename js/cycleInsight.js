@@ -12,33 +12,6 @@
         return date ? date.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" }) : "未設定";
     }
 
-    function updateTodayHealth(status) {
-        const todayKey = new Date().toDateString();
-        const storageKey = "meridianHealthLog_" + todayKey;
-        let saved = null;
-        try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch (_) { saved = null; }
-        saved = saved || {
-            date: todayKey,
-            headache: false,
-            dizzy: false,
-            period: false,
-            pms: false,
-            medicine: false,
-            boxing: false,
-            palpitation: false,
-            sleepMemo: "",
-            bodyNote: ""
-        };
-
-        if (status.isPeriod) saved.period = true;
-        if (status.isPmsWindow) saved.pms = true;
-        localStorage.setItem(storageKey, JSON.stringify(saved));
-
-        document.querySelectorAll(".health-toggle").forEach(function (button) {
-            if (saved[button.dataset.health]) button.classList.add("selected");
-        });
-    }
-
     function renderCycleInsight() {
         if (!window.MeridianCycle) return;
         const status = window.MeridianCycle.statusForToday();
@@ -54,13 +27,15 @@
         if (cycleNextStatus) {
             if (status.daysUntilNext === 0) cycleNextStatus.textContent = "今日ごろ";
             else if (status.daysUntilNext > 0) cycleNextStatus.textContent = "あと約" + status.daysUntilNext + "日";
-            else cycleNextStatus.textContent = formatShort(status.next) + "ごろ";
+            else cycleNextStatus.textContent = status.overdue ? "予測期間を超過" : formatShort(status.next) + "ごろ（予測幅内）";
         }
 
         let message = "周期は記録済みだ。次は" + formatShort(status.next) + "ごろ。予測は一日ではなく、" +
             formatShort(status.forecastStart) + "〜" + formatShort(status.forecastEnd) + "の幅で見ろ。";
         if (status.isPeriod) {
             message = "生理中として記録されている。今日は身体の負担を優先しろ。予定は軽く見積もる。";
+        } else if (status.overdue) {
+            message = "予測期間を過ぎている。開始日を記録するまで新しい周期は確定しない。";
         } else if (status.isNearNext) {
             message = "次の時期が近い。" + formatShort(status.forecastStart) + "〜" + formatShort(status.forecastEnd) +
                 "を目安にして、無理に予定を詰めるな。";
@@ -71,7 +46,6 @@
         }
 
         if (cycleStatusMessage) cycleStatusMessage.textContent = message;
-        updateTodayHealth(status);
         if (typeof window.loadHealthLog === "function") window.loadHealthLog();
     }
 
@@ -80,5 +54,8 @@
         if (!event.key || event.key === "meridianCycle") renderCycleInsight();
     });
     window.MeridianCycleInsight = { render: renderCycleInsight };
+    let displayedDay = new Date().toDateString();
+    function syncDay() { const today = new Date().toDateString(); if (today !== displayedDay) { displayedDay = today; renderCycleInsight(); } }
+    window.setInterval(syncDay,15000); document.addEventListener("visibilitychange", () => { if (!document.hidden) syncDay(); });
     renderCycleInsight();
 })();

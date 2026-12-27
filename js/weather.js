@@ -75,8 +75,9 @@
     let retryTimer = null;
     let currentLocation = readLocation();
 
+    function finite(value) { return value === null || value === undefined || value === "" ? NaN : Number(value); }
     function normalizeStoredLocation(value) {
-        if (!value || !Number.isFinite(Number(value.latitude)) || !Number.isFinite(Number(value.longitude))) {
+        if (!value || !Number.isFinite(finite(value.latitude)) || !Number.isFinite(finite(value.longitude))) {
             return null;
         }
         return {
@@ -197,14 +198,13 @@
 
     function extractWeatherValues(current) {
         const values = {
-            temp: Math.round(Number(current.temperature_2m)),
-            humidity: Math.round(Number(current.relative_humidity_2m)),
-            pressure: Math.round(Number(current.pressure_msl ?? current.surface_pressure)),
-            code: Number(current.weather_code)
+            temp: Math.round(finite(current.temperature_2m)),
+            humidity: Math.round(finite(current.relative_humidity_2m)),
+            pressure: Math.round(finite(current.pressure_msl ?? current.surface_pressure)),
+            code: finite(current.weather_code)
         };
-        if (![values.temp, values.humidity, values.pressure, values.code].every(Number.isFinite)) {
-            throw new Error("Weather data contains invalid values.");
-        }
+        if (![values.temp, values.humidity, values.pressure, values.code].every(Number.isFinite)) throw new Error("Weather data contains missing or invalid values.");
+        if (values.pressure <= 0 || values.humidity < 0 || values.humidity > 100) throw new Error("Weather data out of range.");
         return values;
     }
 
@@ -214,13 +214,13 @@
         try { history = JSON.parse(localStorage.getItem(key)) || {}; } catch (_) {}
         const date = new Date(savedAt || Date.now());
         const dateKey = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
-        history[dateKey] = { pressure: values.pressure, humidity: values.humidity, temp: values.temp, code: values.code, text: weatherInfo.text, savedAt: Number(savedAt) || Date.now() };
+        history[dateKey] = { locationKey: getLocationKey(currentLocation), pressure: values.pressure, humidity: values.humidity, temp: values.temp, code: values.code, text: weatherInfo.text, savedAt: Number(savedAt) || Date.now() };
         const keys = Object.keys(history).sort().slice(-30);
         const trimmed = {}; keys.forEach(function (item) { trimmed[item] = history[item]; });
         localStorage.setItem(key, JSON.stringify(trimmed));
     }
 
-    function renderWeather(current, savedAt, forecast) {
+    function renderWeather(current, savedAt, forecast, stale = false) {
         const values = extractWeatherValues(current);
         const weatherInfo = weatherCodeMap[values.code] || { text: "天気不明", icon: "—" };
         const note = getPressureNote(values.pressure);
@@ -228,7 +228,7 @@
 
         if (elements.location) elements.location.textContent = getLocationLabel(currentLocation);
         if (elements.temp) elements.temp.textContent = values.temp + "℃";
-        if (elements.desc) elements.desc.textContent = weatherInfo.text;
+        if (elements.desc) elements.desc.textContent = weatherInfo.text + (stale ? "（保存 " + new Date(savedAt).toLocaleTimeString("ja-JP", {hour:"2-digit",minute:"2-digit"}) + "）" : "");
         if (elements.icon) elements.icon.textContent = weatherInfo.icon;
         if (elements.pressure) elements.pressure.textContent = values.pressure + " hPa";
         if (elements.humidity) elements.humidity.textContent = "湿度 " + values.humidity + "%";
@@ -247,12 +247,13 @@
             text: weatherInfo.text,
             note: note,
             commanderLine: commanderLine,
-            savedAt: Number(savedAt) || Date.now()
+            stale: stale, savedAt: Number(savedAt) || Date.now()
         }));
-        if (forecast) localStorage.setItem("meridianWeatherForecast", JSON.stringify({ savedAt: Number(savedAt) || Date.now(), location: currentLocation, hourly: forecast.hourly || null, daily: forecast.daily || null }));
-        saveDailyWeatherSnapshot(values, weatherInfo, savedAt);
+        if (forecast && !stale) localStorage.setItem("meridianWeatherForecast", JSON.stringify({ savedAt: Number(savedAt) || Date.now(), location: currentLocation, hourly: forecast.hourly || null, daily: forecast.daily || null }));
+        else localStorage.removeItem("meridianWeatherForecast");
+        if (!stale) saveDailyWeatherSnapshot(values, weatherInfo, savedAt);
 
-        if (typeof window.completeMission === "function") window.completeMission("weather");
+        if (!stale && typeof window.completeMission === "function") window.completeMission("weather");
         window.dispatchEvent(new Event("meridianWeatherUpdated"));
         return true;
     }
@@ -261,7 +262,9 @@
         try {
             const cached = JSON.parse(localStorage.getItem(CACHE_KEY));
             if (!cached || !cached.current || cached.locationKey !== getLocationKey(currentLocation)) return null;
-            if (!allowExpired && Date.now() - Number(cached.savedAt || 0) >= FRESH_CACHE_MS) return null;
+            const age = Date.now() - finite(cached.savedAt);
+            if (!Number.isFinite(age) || age < 0 || age >= FRESH_CACHE_MS) return null;
+            extractWeatherValues(cached.current);
             return cached;
         } catch (_) {
             return null;
@@ -282,9 +285,15 @@
 
     function renderWeatherError() {
         if (elements.location) elements.location.textContent = getLocationLabel(currentLocation);
+        if (elements.temp) elements.temp.textContent = "--℃";
+        if (elements.pressure) elements.pressure.textContent = "-- hPa";
+        if (elements.humidity) elements.humidity.textContent = "湿度 --%";
+        localStorage.removeItem(WEATHER_KEY);
+        localStorage.removeItem("meridianWeatherForecast");
         if (elements.desc) elements.desc.textContent = "Local sync failed.";
         if (elements.icon) elements.icon.textContent = "—";
         if (elements.pressureNote) elements.pressureNote.textContent = "再取得が必要";
+        window.dispatchEvent(new Event("meridianWeatherUpdated"));
     }
 
     async function fetchWeather(force) {
@@ -297,6 +306,7 @@
             }
         }
 
+        const requestedLocation = getLocationKey(currentLocation);
         const parameters = new URLSearchParams({
             latitude: String(currentLocation.latitude),
             longitude: String(currentLocation.longitude),
@@ -319,6 +329,7 @@
                 const data = await response.json();
                 if (!data.current) throw new Error("Weather current data is missing.");
 
+                if (requestedLocation !== getLocationKey(currentLocation)) return false;
                 const savedAt = Date.now();
                 renderWeather(data.current, savedAt, data);
                 localStorage.setItem(CACHE_KEY, JSON.stringify({
@@ -330,11 +341,12 @@
                 window.clearTimeout(retryTimer);
                 return true;
             } catch (error) {
+                if (requestedLocation !== getLocationKey(currentLocation)) return false;
                 const staleCache = readCache(true);
-                if (staleCache) renderWeather(staleCache.current, staleCache.savedAt, staleCache.forecast);
+                if (staleCache) renderWeather(staleCache.current, staleCache.savedAt, staleCache.forecast, true);
                 else renderWeatherError();
                 window.clearTimeout(retryTimer);
-                retryTimer = window.setTimeout(function () { fetchWeather(false); }, 20000);
+                retryTimer = window.setTimeout(function () { fetchWeather(true); }, 20000);
                 console.error("Meridian weather error:", error);
                 return false;
             } finally {
@@ -366,8 +378,10 @@
             clearWeatherCache();
             fillLocationForm();
             showLocationStatus("観測地点を保存した。気象データを再同期している。", false);
-            await fetchWeather(true);
+            renderWeatherError();
             window.dispatchEvent(new CustomEvent("meridianWeatherLocationChanged", { detail: currentLocation }));
+            if (weatherRequest) await weatherRequest;
+            await fetchWeather(true);
         } catch (error) {
             showLocationStatus(error && error.message ? error.message : "地点を保存できなかった。", true);
         } finally {
@@ -426,6 +440,7 @@
     }, { once: true });
 
     window.setInterval(function () { fetchWeather(false); }, REFRESH_MS);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchWeather(false); });
     window.MeridianWeather = {
         fetch: fetchWeather,
         getLocation: function () { return { ...currentLocation }; },

@@ -137,5 +137,15 @@ function loadTodayCondition() {
 }
 
 loadTodayCondition();
+let displayedConditionDate = new Date().toDateString();
+function syncConditionDay() {
+    const today = new Date().toDateString();
+    if (displayedConditionDate === today) return;
+    displayedConditionDate = today;
+    if (localStorage.getItem("meridianConditionDate") === today) loadTodayCondition();
+    else { conditionButtons.forEach(button => button.classList.remove("selected")); renderOrders(["体調を確認する","最初の任務を一つ決める","無理なら予定を減らす"]); }
+}
+window.setInterval(syncConditionDay,15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncConditionDay();});
 
 console.log("condition.js loaded");

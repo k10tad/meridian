@@ -49,70 +49,41 @@
         return new TextDecoder("utf-8").decode(bytes);
     }
 
+    const CRC_TABLE = Uint32Array.from({length:256}, (_, n) => { for(let b=0;b<8;b++) n=(n&1)?(0xedb88320^(n>>>1)):(n>>>1); return n>>>0; });
+    function crc32(bytes) { let c=0xffffffff; for (const byte of bytes) c=CRC_TABLE[(c^byte)&255]^(c>>>8); return (c^0xffffffff)>>>0; }
     function parseStoredZip(arrayBuffer) {
-        const bytes = new Uint8Array(arrayBuffer);
-        const view = new DataView(arrayBuffer);
-        const entries = new Map();
-
-        let offset = 0;
-
-        while (offset + 4 <= bytes.length) {
-            const signature = readUint32(view, offset);
-
-            if (
-                signature === 0x02014b50 ||
-                signature === 0x06054b50
-            ) {
-                break;
-            }
-
-            if (signature !== 0x04034b50) {
-                throw new Error(
-                    "ZIP構造を読み取れない。Meridianが作成した写真バックアップを選択してくれ。"
-                );
-            }
-
-            const flags = readUint16(view, offset + 6);
-            const compressionMethod = readUint16(view, offset + 8);
-            const compressedSize = readUint32(view, offset + 18);
-            const fileNameLength = readUint16(view, offset + 26);
-            const extraLength = readUint16(view, offset + 28);
-
-            if (flags & 0x0008) {
-                throw new Error(
-                    "データ記述子付きZIPには対応していない。"
-                );
-            }
-
-            if (compressionMethod !== 0) {
-                throw new Error(
-                    "圧縮形式が一致しない。Meridian Photo Backup ZIPを選択してくれ。"
-                );
-            }
-
-            const nameStart = offset + 30;
-            const nameEnd = nameStart + fileNameLength;
-            const dataStart = nameEnd + extraLength;
-            const dataEnd = dataStart + compressedSize;
-
-            if (dataEnd > bytes.length) {
-                throw new Error(
-                    "ZIPが途中で破損している。"
-                );
-            }
-
-            const name = decodeText(
-                bytes.slice(nameStart, nameEnd)
-            );
-
-            entries.set(
-                name,
-                bytes.slice(dataStart, dataEnd)
-            );
-
-            offset = dataEnd;
+        const bytes = new Uint8Array(arrayBuffer), view = new DataView(arrayBuffer), entries = new Map(), local = new Map();
+        const fail = () => { throw new Error("ZIPが破損しているか、非対応の形式だ。現在の写真は変更していない。"); };
+        let end = -1;
+        for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--) {
+            if(readUint32(view,i)===0x06054b50 && i+22+readUint16(view,i+20)===bytes.length) { end=i; break; }
         }
-
+        if(end<0 || readUint16(view,end+4)!==0 || readUint16(view,end+6)!==0) fail();
+        const count=readUint16(view,end+10), centralSize=readUint32(view,end+12), centralStart=readUint32(view,end+16);
+        if(readUint16(view,end+8)!==count || centralStart+centralSize!==end) fail();
+        let offset=0;
+        while(offset<centralStart) {
+            if(offset+30>centralStart || readUint32(view,offset)!==0x04034b50) fail();
+            const flags=readUint16(view,offset+6), method=readUint16(view,offset+8);
+            if(flags & ~0x0800 || method!==0) fail();
+            const crc=readUint32(view,offset+14), size=readUint32(view,offset+18), unpacked=readUint32(view,offset+22);
+            const nameLen=readUint16(view,offset+26), extraLen=readUint16(view,offset+28), nameStart=offset+30, dataStart=nameStart+nameLen+extraLen, dataEnd=dataStart+size;
+            if(!nameLen || size!==unpacked || dataStart>centralStart || dataEnd>centralStart) fail();
+            const name=decodeText(bytes.slice(nameStart,nameStart+nameLen)), data=bytes.slice(dataStart,dataEnd);
+            if(entries.has(name)||crc32(data)!==crc) fail();
+            local.set(offset,{name,crc,size,flags}); entries.set(name,data); offset=dataEnd;
+        }
+        if(offset!==centralStart || entries.size!==count) fail();
+        const seen=new Set();
+        while(offset<end) {
+            if(offset+46>end || readUint32(view,offset)!==0x02014b50) fail();
+            const n=readUint16(view,offset+28),x=readUint16(view,offset+30),c=readUint16(view,offset+32), next=offset+46+n+x+c;
+            if(next>end || readUint16(view,offset+34)!==0) fail();
+            const pos=readUint32(view,offset+42), row=local.get(pos), name=decodeText(bytes.slice(offset+46,offset+46+n));
+            if(!row||seen.has(pos)||row.name!==name||row.flags!==readUint16(view,offset+8)||readUint16(view,offset+10)!==0||row.crc!==readUint32(view,offset+16)||row.size!==readUint32(view,offset+20)||row.size!==readUint32(view,offset+24)) fail();
+            seen.add(pos); offset=next;
+        }
+        if(offset!==end || seen.size!==count) fail();
         return entries;
     }
 
@@ -173,9 +144,9 @@
         photosPayload.photos.forEach(function (photo) {
             if (
                 !photo ||
-                !photo.id ||
-                !photo.dateKey ||
-                !photo.backupFile
+                typeof photo.id !== "string" || !photo.id ||
+                typeof photo.dateKey !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(photo.dateKey) || !Number.isFinite(Date.parse(photo.dateKey)) || new Date(photo.dateKey).toISOString().slice(0,10) !== photo.dateKey ||
+                typeof photo.backupFile !== "string" || !photo.backupFile.startsWith("photos/")
             ) {
                 throw new Error(
                     "写真メタデータに必要な項目がない。"
@@ -194,7 +165,7 @@
                 );
             }
 
-            if (!entries.has(photo.backupFile)) {
+            if (!entries.has(photo.backupFile) || !entries.get(photo.backupFile).length || (photo.size != null && Number(photo.size) !== entries.get(photo.backupFile).length)) {
                 throw new Error(
                     photo.backupFile +
                     " がZIP内に見つからない。"
@@ -359,6 +330,7 @@
 
             let restored = 0;
             let skipped = 0;
+            const records = [];
 
             for (const metadata of selectedBackup.photos) {
                 if (
@@ -380,13 +352,14 @@
                         bytes
                     );
 
-                await window.MeridianPhotoDB.add(record);
+                records.push(record);
 
                 existingIds.add(String(record.id));
                 existingDates.add(String(record.dateKey));
                 restored += 1;
             }
 
+            await window.MeridianPhotoDB.addPhotoBatch(records);
             statusText.textContent =
                 restored +
                 "枚を復元し、" +
@@ -425,7 +398,7 @@
                 error.message ||
                 "写真の復元に失敗した。";
         } finally {
-            restoreButton.disabled = true;
+            restoreButton.disabled = !selectedBackup;
             restoreButton.textContent =
                 "Restore Photos";
         }

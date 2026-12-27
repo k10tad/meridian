@@ -31,15 +31,18 @@
     function kpValue(item) {
         const keys = ["kp", "Kp", "kp_index", "predicted_kp", "Kp_index"];
         for (let i = 0; i < keys.length; i += 1) {
-            const value = Number(item && item[keys[i]]);
-            if (Number.isFinite(value)) return value;
+            const raw = item && item[keys[i]];
+            if (raw === null || raw === undefined || raw === "") continue;
+            const value = Number(raw);
+            if (Number.isFinite(value) && value >= 0 && value <= 9) return value;
         }
         return null;
     }
 
     function timeValue(item) {
         const raw = item && (item.time_tag || item.time || item.timestamp || item.valid_time);
-        const value = new Date(raw || 0).getTime();
+        const text = String(raw || "").trim();
+        const value = text ? Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(text) ? text : text.replace(" ","T")+"Z") : NaN;
         return Number.isFinite(value) ? value : 0;
     }
 
@@ -48,38 +51,33 @@
         const horizon = now + 72 * 60 * 60 * 1000;
         const observedRows = rowsToObjects(observedPayload);
         const forecastRows = rowsToObjects(forecastPayload);
-        const allRows = observedRows.concat(forecastRows).map(function (item) {
-            return { kp: kpValue(item), time: timeValue(item), type: String(item.observed || item.type || "").toLowerCase() };
-        }).filter(function (item) { return Number.isFinite(item.kp); });
-
-        const currentRows = allRows.filter(function (item) {
-            return (!item.time || item.time <= now + 60 * 60 * 1000) && item.type !== "predicted";
-        }).sort(function (a, b) { return a.time - b.time; });
-        const fallbackRows = allRows.filter(function (item) { return !item.time || item.time <= now + 60 * 60 * 1000; })
-            .sort(function (a, b) { return a.time - b.time; });
-        const currentRow = currentRows[currentRows.length - 1] || fallbackRows[fallbackRows.length - 1] || allRows[allRows.length - 1];
-        if (!currentRow) throw new Error("No Kp data");
-
-        const future = allRows.filter(function (item) { return item.time > now && item.time <= horizon; });
-        const forecastMax = future.length ? Math.max.apply(null, future.map(function (item) { return item.kp; })) : currentRow.kp;
+        const parse = item => ({ kp:kpValue(item), time:timeValue(item), type:String(item.observed||item.type||"").toLowerCase() });
+        const observed = observedRows.map(parse).filter(row=>Number.isFinite(row.kp)&&row.time>0&&row.time<=now&&now-row.time<=6*3600000);
+        const forecast = forecastRows.map(parse).filter(row=>Number.isFinite(row.kp)&&row.time>0);
+        const currentRows=observed.concat(forecast.filter(row=>row.type==="observed"&&row.time<=now&&now-row.time<=6*3600000)).sort((a,b)=>a.time-b.time);
+        const currentRow=currentRows[currentRows.length-1];
+        const future=forecast.filter(row=>row.time>now&&row.time<=horizon);
+        if(!currentRow&&!future.length) throw new Error("No Kp data");
+        const forecastMax=future.length?Math.max(...future.map(row=>row.kp)):null;
         return {
-            current: Number(currentRow.kp.toFixed(1)),
-            forecastMax: Number(forecastMax.toFixed(1)),
+            current: currentRow ? Number(currentRow.kp.toFixed(1)) : null,
+            forecastMax: forecastMax===null ? null : Number(forecastMax.toFixed(1)),
             savedAt: Date.now()
         };
     }
 
     function presentation(data) {
-        if (data.current >= 5) return {
+        if (Number.isFinite(data.current) && data.current >= 5) return {
             status: "STORM",
             key: "storm",
             message: "地磁気活動が高い。観測条件とは別件だが、今夜の空は少し騒がしい。"
         };
-        if (data.forecastMax >= 5) return {
+        if (Number.isFinite(data.forecastMax) && data.forecastMax >= 5) return {
             status: "WATCH",
             key: "watch",
             message: "今後72時間にKp " + data.forecastMax.toFixed(1) + "の予報がある。変化は俺が見ておく。"
         };
+        if (!Number.isFinite(data.current)) return {status:"STANDBY",key:"standby",message:"現在の地磁気観測値は未取得だ。"};
         if (data.current <= 2) return {
             status: "CALM",
             key: "calm",
@@ -88,7 +86,7 @@
         return {
             status: "ACTIVE",
             key: "active",
-            message: "地磁気活動は通常範囲。最大予報Kp " + data.forecastMax.toFixed(1) + "だ。"
+            message: "地磁気活動は通常範囲。最大予報Kp " + (Number.isFinite(data.forecastMax) ? data.forecastMax.toFixed(1) : "未取得") + "だ。"
         };
     }
 
@@ -99,7 +97,7 @@
             elements.status.textContent = view.status + (stale ? " · SAVED" : "");
             elements.status.dataset.status = view.key;
         }
-        if (elements.kp) elements.kp.textContent = "Kp " + Number(data.current).toFixed(1) + " · 72h max " + Number(data.forecastMax).toFixed(1);
+        if (elements.kp) elements.kp.textContent = "Kp " + (Number.isFinite(data.current)?data.current.toFixed(1):"--") + " · 72h max " + (Number.isFinite(data.forecastMax)?data.forecastMax.toFixed(1):"--");
         if (elements.message) elements.message.textContent = view.message;
         return true;
     }
@@ -120,7 +118,7 @@
     function fetchSpaceWeather(force) {
         if (request) return request;
         const cached = readCache();
-        if (!force && cached && Date.now() - Number(cached.savedAt || 0) < FRESH_MS) {
+        if (!force && cached && Date.now() >= Number(cached.savedAt) && Date.now() - Number(cached.savedAt) < FRESH_MS) {
             render(cached, false);
             return Promise.resolve(true);
         }
@@ -138,7 +136,7 @@
             render(summary, false);
             return true;
         }).catch(function (error) {
-            if (cached) render(cached, true);
+            if (cached && Date.now() >= Number(cached.savedAt) && Date.now() - Number(cached.savedAt) < FRESH_MS) render(cached, true);
             else renderStandby();
             console.warn("Meridian space weather standby:", error);
             return false;

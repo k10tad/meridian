@@ -5,39 +5,22 @@
 
 const healthButtons = document.querySelectorAll(".health-toggle");
 const healthSummary = document.getElementById("healthSummary");
-const todayKey = new Date().toDateString();
-
-let healthLog = {
-    date: todayKey,
-    headache: false,
-    dizzy: false,
-    period: false,
-    pms: false,
-    medicine: false,
-    palpitation: false
-};
-
-function getHealthStorageKey() {
-    return "meridianHealthLog_" + todayKey;
+function freshHealth() {
+    return { date: new Date().toDateString(), headache:false, dizzy:false, period:false, pms:false, medicine:false, palpitation:false };
 }
-
+let healthLog = freshHealth();
+function getHealthStorageKey() { return "meridianHealthLog_" + new Date().toDateString(); }
 function loadHealthLog() {
-    const saved = localStorage.getItem(getHealthStorageKey());
-    if (saved) {
-        try {
-            const parsedHealthLog = JSON.parse(saved);
-            healthLog = Object.assign(healthLog, parsedHealthLog);
-            localStorage.setItem(getHealthStorageKey(), JSON.stringify(healthLog));
-        } catch (error) {
-            // 壊れた旧データがあっても画面は止めない。
-        }
-    }
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem(getHealthStorageKey())); } catch (_) {}
+    healthLog = Object.assign(freshHealth(), stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {});
     renderHealthLog();
 }
-
-function saveHealthLog() {
+function saveHealthLog(changes) {
+    loadHealthLog();
+    Object.assign(healthLog, changes, { date: new Date().toDateString() });
     localStorage.setItem(getHealthStorageKey(), JSON.stringify(healthLog));
-    renderHealthSummary();
+    renderHealthLog();
     window.dispatchEvent(new CustomEvent("meridianHealthLogUpdated"));
 }
 
@@ -68,13 +51,13 @@ function renderHealthSummary() {
 healthButtons.forEach(function (button) {
     button.addEventListener("click", function () {
         const key = button.dataset.health;
-        healthLog[key] = !healthLog[key];
+        loadHealthLog();
+        const next = !healthLog[key];
 
-        if (healthLog[key] && typeof addTrust === "function") addTrust(1, "health:" + key);
+        if (next && typeof addTrust === "function") addTrust(1, "health:" + key);
         if (typeof completeMission === "function") completeMission("health");
 
-        saveHealthLog();
-        renderHealthLog();
+        saveHealthLog({ [key]: next });
         window.MeridianSounds?.play("record");
     });
 });
@@ -298,11 +281,11 @@ loadHealthLog();
 
     function renderAll() {
         medicationButtons = document.querySelectorAll(".med-btn");
-        let logs = pruneOldLogs(getLogs());
+        let logs = getLogs();
         logs.sort(function (a, b) {
             return new Date(b.takenAt) - new Date(a.takenAt);
         });
-        saveLogs(logs);
+        const recent = pruneOldLogs(logs);
 
         const today = todayLogs(logs);
         todayMedicationList.innerHTML = today.length
@@ -310,14 +293,13 @@ loadHealthLog();
             : "<div class='medication-empty'>まだ記録なし</div>";
 
         if (medicationHistoryList) {
-            medicationHistoryList.innerHTML = logs.length
-                ? logs.map(function (log) { return itemHtml(log, true); }).join("")
+            medicationHistoryList.innerHTML = recent.length
+                ? recent.map(function (log) { return itemHtml(log, true); }).join("")
                 : "<div class='medication-empty'>履歴はまだない</div>";
         }
 
-        healthLog.medicine = today.length > 0;
-        saveHealthLog();
-        renderHealthLog();
+        loadHealthLog();
+        if (healthLog.medicine !== (today.length > 0)) saveHealthLog({ medicine: today.length > 0 });
         updateDailyButtons(logs);
         updateMedicationRestrictions(logs);
         renderCommanderMessage(logs);
@@ -326,7 +308,9 @@ loadHealthLog();
         const knowledge = window.MeridianMedicationKnowledge;
         if (knowledge && typeof knowledge.readLatest === "function") {
             const latestAlert = knowledge.readLatest();
-            if (latestAlert) renderMedicationAlert(latestAlert);
+            if (latestAlert && today.some(log => log.name === latestAlert.medicine)) renderMedicationAlert(latestAlert);
+            else if (medicationAlertCard) medicationAlertCard.hidden = true;
+            if (typeof window.renderCommanderIntel === "function") window.renderCommanderIntel();
         }
     }
 
@@ -379,6 +363,12 @@ loadHealthLog();
         });
     });
     window.addEventListener("meridianMedicationSettingsChanged", function () { renderAll(); });
+    window.addEventListener("meridianHeadacheLogged", loadHealthLog);
+    window.addEventListener("meridianTrainingLogged", loadHealthLog);
+    let renderedDate = dateKey(new Date());
+    function syncDay() { if (renderedDate !== dateKey(new Date())) { renderedDate = dateKey(new Date()); renderAll(); } else loadHealthLog(); }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) syncDay(); });
+    window.setInterval(function () { if (renderedDate !== dateKey(new Date())) syncDay(); }, 15000);
 
     function setMedicationHistoryOpen(open) {
         if (!medicationHistoryModal) return;

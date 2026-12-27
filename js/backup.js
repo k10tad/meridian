@@ -12,6 +12,9 @@
     const LAST_VERIFIED_KEY = "meridianLastVerifiedBackup";
     const DESK_ASSET_ID = "desk-commander";
     const DESK_RECOVERY_ASSET_ID = "desk-commander-recovery";
+    const RECOVERY_ID = "meridian-backup-recovery-v2";
+    let restoring = false;
+    function isOwned(key) { return typeof key === "string" && (key === "relationship" || key.startsWith("meridian")) && key !== AUTO_SNAPSHOT_KEY; }
 
     const exportButton = document.getElementById("backupExportButton");
     const exportStatus = document.getElementById("backupExportStatus");
@@ -72,7 +75,7 @@
         for (let index = 0; index < localStorage.length; index += 1) {
             const key = localStorage.key(index);
 
-            if (key !== null && key !== AUTO_SNAPSHOT_KEY) {
+            if (isOwned(key)) {
                 data[key] = localStorage.getItem(key);
             }
         }
@@ -198,27 +201,20 @@
             return "対応していないバックアップ形式だ。";
         }
 
-        const expectedIntegrity = payload.schemaVersion >= 3
-            ? fingerprint(integritySource(payload.localStorage, payload.assets))
-            : fingerprint(payload.localStorage);
-
-        if (payload.schemaVersion >= 2 && (!payload.integrity || payload.integrity.value !== expectedIntegrity)) {
-            return "バックアップの整合性を確認できない。内容が欠損または変更されている。";
+        if (!payload.localStorage || typeof payload.localStorage !== "object" || Array.isArray(payload.localStorage)) return "localStorageデータが見つからない。";
+        if (payload.schemaVersion >= 2) {
+            const expectedIntegrity = payload.schemaVersion >= 3 ? fingerprint(integritySource(payload.localStorage,payload.assets)) : fingerprint(payload.localStorage);
+            if (!payload.integrity || payload.integrity.value !== expectedIntegrity) return "バックアップの整合性を確認できない。内容が欠損または変更されている。";
         }
-
-        if (
-            !payload.localStorage ||
-            typeof payload.localStorage !== "object" ||
-            Array.isArray(payload.localStorage)
-        ) {
-            return "localStorageデータが見つからない。";
-        }
-
+        try {
+            validateStorage(payload.localStorage);
+            prepareAssets(payload);
+        } catch (error) { return error.message || "バックアップの内容が不正だ。"; }
         return "";
     }
 
     function updateStorageCount() {
-        const count = localStorage.length;
+        const count = Object.keys(readAllLocalStorage()).length;
 
         storageCount.textContent =
             count + (count === 1 ? " item" : " items");
@@ -282,125 +278,107 @@
         }
     }
 
-    async function saveAutomaticSnapshot() {
-        const snapshot = {
-            format: BACKUP_FORMAT,
-            schemaVersion: BACKUP_SCHEMA_VERSION,
-            createdAt: new Date().toISOString(),
-            localStorage: readAllLocalStorage()
-        };
-        if (window.MeridianPhotoDB && typeof window.MeridianPhotoDB.getAsset === "function") {
-            const currentAsset = await window.MeridianPhotoDB.getAsset(DESK_ASSET_ID);
-            snapshot.deskAssetPresent = Boolean(currentAsset && currentAsset.blob);
-            if (currentAsset && currentAsset.blob) {
-                await window.MeridianPhotoDB.putAsset(Object.assign({}, currentAsset, {
-                    id: DESK_RECOVERY_ASSET_ID
-                }));
-            } else {
-                await window.MeridianPhotoDB.deleteAsset(DESK_RECOVERY_ASSET_ID);
+    function validateStorage(data) {
+        const arrayKeys = new Set(["meridianMedicationLogs","meridianMedicationSettings","meridianHeadacheLogs","meridianTrainingLogs","meridianVestigeRecords","meridianArchiveRedFiles","meridianArchiveTerms","meridianObservationLogs"]);
+        const objectKeys = new Set(["relationship","meridianPlans","meridianCycle","meridianAtlasV1","meridianWeatherHistory","meridianWeather","meridianWeatherLocation","meridianBodyNotes","meridianTrainingSettings"]);
+        for (const [key,value] of Object.entries(data)) {
+            if (!isOwned(key)) continue; // older backups included all same-origin apps
+            if (typeof value !== "string") throw new Error("保存項目の形式が正しくない。");
+            if (arrayKeys.has(key) || objectKeys.has(key) || key.startsWith("meridianHealthLog_") || key.startsWith("meridianMission_")) {
+                let parsed; try { parsed=JSON.parse(value); } catch (_) { throw new Error("保存データが破損している: "+key); }
+                if(arrayKeys.has(key) ? !Array.isArray(parsed) : !parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("保存データの形式が正しくない: "+key);
             }
         }
-
-        snapshot.integrity = { algorithm: "FNV1A-32", value: fingerprint(snapshot.localStorage) };
-        localStorage.setItem(
-            AUTO_SNAPSHOT_KEY,
-            JSON.stringify(snapshot)
-        );
     }
-
-    function updateIntegrityStatus() {
-        const stamp = localStorage.getItem(LAST_VERIFIED_KEY);
-        if (lastVerified) lastVerified.textContent = stamp ? new Date(stamp).toLocaleString("ja-JP") : "未作成";
-        if (recoveryButton) recoveryButton.disabled = !localStorage.getItem(AUTO_SNAPSHOT_KEY);
+    function prepareAssets(payload) {
+        const assets = payload.assets;
+        if (assets != null && (typeof assets !== "object" || Array.isArray(assets))) throw new Error("画像情報の形式が正しくない。");
+        const changes = [], ids = new Set();
+        function convert(asset,id,extra) {
+            if (!asset || typeof asset !== "object" || ids.has(id)) throw new Error("画像情報に重複または欠損がある。");
+            const blob=dataUrlToBlob(asset.dataUrl);
+            if (!blob.size || !blob.type.startsWith("image/") || (asset.size != null && Number(asset.size)!==blob.size)) throw new Error("バックアップ画像が破損している。");
+            ids.add(id);
+            changes.push({id,value:{...extra,id,blob,size:blob.size,mimeType:blob.type,updatedAt:asset.updatedAt||new Date().toISOString()}});
+        }
+        if (assets?.deskImage) {
+            const d=assets.deskImage;
+            convert(d,DESK_ASSET_ID,{width:Number(d.width)||0,height:Number(d.height)||0,positionX:numberOr(d.positionX,50),positionY:numberOr(d.positionY,36),zoom:numberOr(d.zoom,100)});
+        } else if (payload.schemaVersion>=3) changes.push({id:DESK_ASSET_ID,remove:true});
+        if (assets?.atlasCovers != null && !Array.isArray(assets.atlasCovers)) throw new Error("Atlas画像情報が正しくない。");
+        for (const asset of assets?.atlasCovers || []) {
+            if(typeof asset?.id!=="string"||!asset.id.startsWith("atlas-cover-")) throw new Error("Atlas画像IDが正しくない。");
+            convert(asset,asset.id,{kind:"atlas-cover",journeyId:String(asset.journeyId||"")});
+        }
+        return changes;
     }
-
-    async function restoreRecoverySnapshot() {
-        let snapshot=null; try { snapshot=JSON.parse(localStorage.getItem(AUTO_SNAPSHOT_KEY)); } catch (_) {}
-        if (!snapshot || !snapshot.localStorage || snapshot.integrity?.value !== fingerprint(snapshot.localStorage)) {
-            if (recoveryStatus) recoveryStatus.textContent="復元前退避を検証できない。現在データは変更しない。";
-            return;
-        }
-        if (!window.confirm("直前の復元操作より前の状態へ戻します。現在の状態は上書きされます。続行しますか？")) return;
-        const recoveryAsset = window.MeridianPhotoDB && typeof window.MeridianPhotoDB.getAsset === "function"
-            ? await window.MeridianPhotoDB.getAsset(DESK_RECOVERY_ASSET_ID)
-            : null;
-        if (recoveryAsset && recoveryAsset.blob) {
-            await window.MeridianPhotoDB.putAsset(Object.assign({}, recoveryAsset, { id: DESK_ASSET_ID }));
-        } else if (snapshot.deskAssetPresent === false && window.MeridianPhotoDB) {
-            await window.MeridianPhotoDB.deleteAsset(DESK_ASSET_ID);
-        }
-        restoreLocalStorage(snapshot.localStorage); sessionStorage.setItem("meridianRestoreCompleted","true"); window.location.reload();
-    }
-
-    async function restoreDeskAsset(payload) {
-        const deskImage = payload && payload.assets && payload.assets.deskImage;
-        if (!deskImage) {
-            return false;
-        }
-        if (!window.MeridianPhotoDB || typeof window.MeridianPhotoDB.putAsset !== "function") {
-            throw new Error("Desk画像の保管庫を開けない。");
-        }
-        const blob = dataUrlToBlob(deskImage.dataUrl);
-        await window.MeridianPhotoDB.putAsset({
-            id: DESK_ASSET_ID,
-            updatedAt: deskImage.updatedAt || new Date().toISOString(),
-            mimeType: deskImage.mimeType || blob.type || "image/jpeg",
-            width: Number(deskImage.width) || 0,
-            height: Number(deskImage.height) || 0,
-            size: blob.size,
-            positionX: numberOr(deskImage.positionX, 50),
-            positionY: numberOr(deskImage.positionY, 36),
-            zoom: numberOr(deskImage.zoom, 100),
-            blob: blob
-        });
-        return true;
-    }
-
-    async function restoreAtlasAssets(payload) {
-        const assets = payload && payload.assets && Array.isArray(payload.assets.atlasCovers)
-            ? payload.assets.atlasCovers
-            : [];
-        if (!assets.length) return 0;
-        if (!window.MeridianPhotoDB || typeof window.MeridianPhotoDB.putAsset !== "function") {
-            throw new Error("Atlas画像の保管庫を開けない。");
-        }
-        let restored = 0;
-        for (const asset of assets) {
-            if (!asset || !asset.id || !asset.dataUrl) continue;
-            const blob = dataUrlToBlob(asset.dataUrl);
-            await window.MeridianPhotoDB.putAsset({
-                id: String(asset.id),
-                kind: "atlas-cover",
-                journeyId: String(asset.journeyId || ""),
-                updatedAt: asset.updatedAt || new Date().toISOString(),
-                mimeType: asset.mimeType || blob.type || "image/jpeg",
-                size: blob.size,
-                blob: blob
-            });
-            restored += 1;
-        }
-        return restored;
-    }
-
     function restoreLocalStorage(storageData) {
-        const preservedSnapshot = localStorage.getItem(AUTO_SNAPSHOT_KEY);
-
-        localStorage.clear();
-
-        if (preservedSnapshot !== null) {
-            localStorage.setItem(
-                AUTO_SNAPSHOT_KEY,
-                preservedSnapshot
-            );
+        validateStorage(storageData);
+        const before=readAllLocalStorage();
+        function apply(data) {
+            Object.keys(readAllLocalStorage()).forEach(key => localStorage.removeItem(key));
+            Object.entries(data).forEach(([key,value]) => { if(isOwned(key)) localStorage.setItem(key,value); });
         }
-
-        Object.entries(storageData).forEach(function ([key, value]) {
-            if (typeof value === "string") {
-                localStorage.setItem(key, value);
-            } else if (value !== null && value !== undefined) {
-                localStorage.setItem(key, String(value));
+        try { apply(storageData); } catch(error) { apply(before); throw error; }
+        return before;
+    }
+    async function snapshotFor(changes) {
+        const db=window.MeridianPhotoDB;
+        const originals=[];
+        for(const change of changes) {
+            const value=await db.getAsset(change.id);
+            originals.push(value ? {id:change.id,value} : {id:change.id,remove:true});
+        }
+        const localStorageData=readAllLocalStorage();
+        return {id:RECOVERY_ID,createdAt:new Date().toISOString(),localStorage:localStorageData,integrity:{value:fingerprint(localStorageData)},changes:originals};
+    }
+    async function applyRestore(storageData,changes, keepSnapshot=true) {
+        const db=window.MeridianPhotoDB;
+        if (!db?.writeAssets) throw new Error("画像の保管庫を開けない。現在のデータは変更しない。");
+        validateStorage(storageData);
+        const snapshot=await snapshotFor(changes);
+        if(keepSnapshot) {
+            // Store recovery in IndexedDB, not a large duplicate in localStorage.
+            await db.putAsset(snapshot);
+            localStorage.setItem(AUTO_SNAPSHOT_KEY,JSON.stringify({version:2,id:RECOVERY_ID,createdAt:snapshot.createdAt}));
+        }
+        let before=null;
+        try {
+            await db.writeAssets(changes, () => { before=restoreLocalStorage(storageData); });
+        } catch(error) {
+            if(before) restoreLocalStorage(before);
+            throw error;
+        }
+    }
+    function updateIntegrityStatus() {
+        const stamp=localStorage.getItem(LAST_VERIFIED_KEY);
+        if(lastVerified) lastVerified.textContent=stamp?new Date(stamp).toLocaleString("ja-JP"):"未作成";
+        if(recoveryButton) recoveryButton.disabled=restoring||!localStorage.getItem(AUTO_SNAPSHOT_KEY);
+    }
+    async function restoreRecoverySnapshot() {
+        if(restoring) return;
+        let snapshot; try { snapshot=JSON.parse(localStorage.getItem(AUTO_SNAPSHOT_KEY)); } catch (_) {}
+        if (!snapshot) return;
+        if (!window.confirm("直前の復元操作より前の状態へ戻します。現在の状態は上書きされます。続行しますか？")) return;
+        restoring=true; updateIntegrityStatus(); importButton.disabled=true; exportButton.disabled=true; importInput.disabled=true;
+        try {
+            let changes=[];
+            if(snapshot.version===2) {
+                snapshot=await window.MeridianPhotoDB.getAsset(RECOVERY_ID);
+                changes=snapshot?.changes||[];
+            } else {
+                const recovery=await window.MeridianPhotoDB.getAsset(DESK_RECOVERY_ASSET_ID);
+                if(recovery?.blob) changes.push({id:DESK_ASSET_ID,value:{...recovery,id:DESK_ASSET_ID}});
+                else if(snapshot.deskAssetPresent===false) changes.push({id:DESK_ASSET_ID,remove:true});
             }
-        });
+            if(!snapshot?.localStorage || snapshot.integrity?.value!==fingerprint(snapshot.localStorage)) throw new Error("復元前退避を検証できない。現在データは変更しない。");
+            await applyRestore(snapshot.localStorage,changes,false);
+            sessionStorage.setItem("meridianRestoreCompleted","true");
+            window.location.reload();
+        } catch(error) {
+            if(recoveryStatus) recoveryStatus.textContent=error.message;
+            restoring=false;updateIntegrityStatus();importButton.disabled=!selectedBackup;exportButton.disabled=false;importInput.disabled=false;
+        }
     }
 
     function readBackupFile(file) {
@@ -477,6 +455,7 @@
     }
 
     async function importBackup() {
+        if (restoring) return;
         if (!selectedBackup) {
             importStatus.textContent =
                 "先にバックアップJSONを選択してくれ。";
@@ -488,6 +467,7 @@
             return;
         }
 
+        restoring=true; updateIntegrityStatus(); importInput.disabled=true;
         importButton.disabled = true;
         exportButton.disabled = true;
         importButton.textContent = "Restoring...";
@@ -495,10 +475,8 @@
             "現在データを退避してから復元している。";
 
         try {
-            await saveAutomaticSnapshot();
-            restoreLocalStorage(selectedBackup.localStorage);
-            await restoreDeskAsset(selectedBackup);
-            await restoreAtlasAssets(selectedBackup);
+            const changes = prepareAssets(selectedBackup);
+            await applyRestore(selectedBackup.localStorage, changes);
 
             sessionStorage.setItem(
                 "meridianRestoreCompleted",
@@ -508,15 +486,14 @@
             importStatus.textContent =
                 "復元が完了した。Meridianを再起動する。";
 
-            window.setTimeout(function () {
-                window.location.reload();
-            }, 900);
+            window.location.reload();
         } catch (error) {
             console.error("Meridian Backup: restore failed.", error);
 
             importStatus.textContent =
                 "復元に失敗した。現在データは変更されていないか、自動退避から戻せる。";
 
+            restoring=false; updateIntegrityStatus(); importInput.disabled=false;
             importButton.disabled = false;
             exportButton.disabled = false;
             importButton.textContent = "Restore Backup";

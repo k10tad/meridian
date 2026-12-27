@@ -60,24 +60,27 @@
         let weatherDays = 0;
         const weatherRiskDates = new Set();
         let previousPressure = null;
+        let previousLocation = null;
 
+        const cycle = window.MeridianCycle?.getStats();
         lastThirtyDays().forEach(function (date) {
             const dateKey = ymd(date);
             const health = healthFor(date);
             const dayWeather = weather[dateKey];
-            if (Object.keys(health).length || quickHeadacheDates.has(dateKey)) recorded += 1;
+            if (Object.keys(health).some(k => k !== "date" && Boolean(health[k])) || quickHeadacheDates.has(dateKey)) recorded += 1;
             if (health.headache) headacheDates.add(dateKey);
             if (health.dizzy) dizzy += 1;
-            if (health.period) period += 1;
+            if (health.period || (cycle && window.MeridianCycle.getDayStatus(dateKey,cycle).recorded)) period += 1;
             if (health.pms) pms += 1;
 
-            const pressure = Number(dayWeather && (dayWeather.pressureMean ?? dayWeather.pressure));
-            if (Number.isFinite(pressure)) {
+            const rawPressure = dayWeather && (dayWeather.pressureMean ?? dayWeather.pressure);
+            const pressure = rawPressure == null || rawPressure === "" ? NaN : Number(rawPressure);
+            if (Number.isFinite(pressure) && pressure > 0) {
                 weatherDays += 1;
-                const fellSix = Number.isFinite(previousPressure) && previousPressure - pressure >= 6;
+                const fellSix = Number.isFinite(previousPressure) && previousLocation && previousLocation === dayWeather.locationKey && previousPressure - pressure >= 6;
                 if (pressure <= 1008 || fellSix) weatherRiskDates.add(dateKey);
-                previousPressure = pressure;
-            }
+                previousPressure = pressure; previousLocation = dayWeather.locationKey || null;
+            } else { previousPressure = null; previousLocation = null; }
         });
 
         let overlap = 0;
@@ -142,7 +145,7 @@
         title.textContent = night ? "Night Report" : "Morning Brief";
         const report = night
             ? "予定 " + done + "/" + plans.length + "件完了。服薬記録 " + meds.length + "件。" + (health.headache ? "頭痛あり。明日は負荷を下げろ。" : "重大な体調記録はない。今日はここで切り上げろ。")
-            : "本日の予定は" + plans.length + "件。" + (Number(weather.pressure) <= 1008 ? "気圧は低めだ。無理に詰め込むな。" : "気象条件は通常範囲。") + (meds.length ? "服薬記録は既にある。" : "服薬したらその場で記録しろ。");
+            : "本日の予定は" + plans.length + "件。" + (Number.isFinite(weather.pressure) && weather.pressure > 0 && !weather.stale ? (weather.pressure <= 1008 ? "気圧は低めだ。無理に詰め込むな。" : "気象条件は通常範囲。") : "気象情報は判定待ちだ。") + (meds.length ? "服薬記録は既にある。" : "服薬したらその場で記録しろ。");
         body.textContent = report + (environment ? environment : "");
     }
 

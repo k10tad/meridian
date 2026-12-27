@@ -133,7 +133,8 @@
     }
 
     function uniqueDaysWithin(logs, days, now) {
-        const since = now.getTime() - ((days - 1) * 86400000);
+        const first = new Date(now); first.setHours(0,0,0,0); first.setDate(first.getDate() - (days - 1));
+        const since = first.getTime();
         const dates = new Set();
         logs.forEach(function (log) {
             const time = parseTime(log.takenAt);
@@ -142,9 +143,9 @@
         return dates.size;
     }
 
-    function findInteraction(medicine, logs, currentLog, now) {
+    function findInteraction(medicine, logs, currentLog, now, recentWindow = false) {
         const sameDayNames = new Set((Array.isArray(logs) ? logs : []).filter(function (log) {
-            return log && log.id !== (currentLog && currentLog.id) && dateOnly(log.takenAt) === dateOnly(now);
+            return log && log.id !== (currentLog && currentLog.id) && (recentWindow ? (now.getTime() - parseTime(log.takenAt) >= 0 && now.getTime() - parseTime(log.takenAt) <= 24 * 3600000) : dateOnly(log.takenAt) === dateOnly(now));
         }).map(function (log) { return log.name; }));
 
         return INTERACTIONS.find(function (rule) {
@@ -285,7 +286,7 @@
         }
         const ingredientHit = recent.find(function (log) { const other=KNOWLEDGE[log.name]; return other && log.name!==medicine && other.ingredient.split("・").some(function(part){return part && info.ingredient.indexOf(part)!==-1;}); });
         if (ingredientHit) return {level:"high",title:"同一成分の重複可能性",message:ingredientHit.name+"と"+medicine+"には共通成分がある。自己判断で追加せず確認しろ。",detail:"24時間以内の服用記録",category:info.category,ingredient:info.ingredient};
-        const interaction = findInteraction(medicine, recent, null, at);
+        const interaction = findInteraction(medicine, recent, null, at, true);
         if (interaction) return {level:interaction.level,title:interaction.title,message:interaction.message,detail:interaction.detail,category:info.category,ingredient:info.ingredient};
         return null;
     }
@@ -303,7 +304,11 @@
             localStorage.removeItem("meridianMedicationAlert");
             const raw = sessionStorage.getItem("meridianMedicationAlert");
             const value = raw ? JSON.parse(raw) : null;
-            return value && value.medicine ? value : null;
+            const logs = JSON.parse(localStorage.getItem("meridianMedicationLogs") || "[]");
+            if (!value?.medicine || dateOnly(value.createdAt)!==dateOnly(new Date()) || !Array.isArray(logs) || !logs.some(log=>log.name===value.medicine&&log.takenAt===value.createdAt)) {
+                sessionStorage.removeItem("meridianMedicationAlert"); return null;
+            }
+            return value;
         } catch (error) {
             return null;
         }
