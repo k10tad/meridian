@@ -279,14 +279,16 @@
     }
 
     function validateStorage(data) {
-        const arrayKeys = new Set(["meridianMedicationLogs","meridianMedicationSettings","meridianHeadacheLogs","meridianTrainingLogs","meridianVestigeRecords","meridianArchiveRedFiles","meridianArchiveTerms","meridianObservationLogs"]);
-        const objectKeys = new Set(["relationship","meridianPlans","meridianCycle","meridianAtlasV1","meridianWeatherHistory","meridianWeather","meridianWeatherLocation","meridianBodyNotes","meridianTrainingSettings"]);
+        const arrayKeys = new Set(["meridianMedicationLogs","meridianMedicationSettings","meridianHeadacheLogs","meridianTrainingLogs","meridianVestigeRecords","meridianArchiveRedFiles","meridianArchiveTerms","meridianObservationLogs","meridianIntelVaultV1"]);
+        const objectKeys = new Set(["relationship","meridianPlans","meridianCycle","meridianAtlasV1","meridianWeatherHistory","meridianWeather","meridianWeatherLocation","meridianBodyNotes","meridianTrainingSettings","meridianLedgerV1"]);
         for (const [key,value] of Object.entries(data)) {
             if (!isOwned(key)) continue; // older backups included all same-origin apps
             if (typeof value !== "string") throw new Error("保存項目の形式が正しくない。");
             if (arrayKeys.has(key) || objectKeys.has(key) || key.startsWith("meridianHealthLog_") || key.startsWith("meridianMission_")) {
                 let parsed; try { parsed=JSON.parse(value); } catch (_) { throw new Error("保存データが破損している: "+key); }
                 if(arrayKeys.has(key) ? !Array.isArray(parsed) : !parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("保存データの形式が正しくない: "+key);
+                if(key==="meridianLedgerV1"&&(!parsed.budgets||typeof parsed.budgets!=="object"||Array.isArray(parsed.budgets)||!Array.isArray(parsed.entries)))throw new Error("予算台帳の形式が正しくない。");
+                if(key==="meridianIntelVaultV1"&&parsed.some(v=>!v||typeof v.id!=="string"||typeof v.title!=="string"||typeof v.category!=="string"||!["unread","researching","read"].includes(v.status)||typeof v.date!=="string"||typeof v.url!=="string"||typeof v.memo!=="string"))throw new Error("情報保管庫の形式が正しくない。");
             }
         }
     }

@@ -21,11 +21,11 @@ function commanderGetMemoryObservation() {
     const latest = records[0];
 
     if (latest.summary && latest.summary.health && latest.summary.health.headache) {
-        return "直近の記録にも頭痛が残っている。今日は早めに抑えろ。";
+        return "直近の記録にも頭痛があるな。今日は早めに負担を減らしておこう。";
     }
 
     if (latest.summary && latest.summary.mission) {
-        return "前回の記録は残っている。今日も一つずつ積めばいい。";
+        return "前回の記録は残っている。今日のことは一つずつでいい。";
     }
 
     return "";

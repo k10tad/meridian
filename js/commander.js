@@ -116,7 +116,7 @@ function commanderReadTodayHoliday() {
 function commanderEnvironmentMessage(data) {
     const lines = [];
     if (data.holiday) {
-        lines.push("今日は" + (data.holiday.localName || data.holiday.name || "祝日") + "だ。休むことまで予定に入れておけ。");
+        lines.push("今日は" + (data.holiday.localName || data.holiday.name || "祝日") + "だ。休む時間も予定に入れておこう。");
     }
     if (data.airQuality && data.airQuality.advice) lines.push(data.airQuality.advice);
     return lines.join(" ");

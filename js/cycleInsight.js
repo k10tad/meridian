@@ -31,18 +31,18 @@
         }
 
         let message = "周期は記録済みだ。次は" + formatShort(status.next) + "ごろ。予測は一日ではなく、" +
-            formatShort(status.forecastStart) + "〜" + formatShort(status.forecastEnd) + "の幅で見ろ。";
+            formatShort(status.forecastStart) + "〜" + formatShort(status.forecastEnd) + "の幅を目安にしておこう。";
         if (status.isPeriod) {
-            message = "生理中として記録されている。今日は身体の負担を優先しろ。予定は軽く見積もる。";
+            message = "生理中の記録があるな。今日は身体の負担を優先して、予定は軽く見積もろう。";
         } else if (status.overdue) {
             message = "予測期間を過ぎている。開始日を記録するまで新しい周期は確定しない。";
         } else if (status.isNearNext) {
             message = "次の時期が近い。" + formatShort(status.forecastStart) + "〜" + formatShort(status.forecastEnd) +
-                "を目安にして、無理に予定を詰めるな。";
+                "を目安にして、予定には無理のない余裕を残そう。";
         } else if (status.isPmsWindow) {
-            message = "PMSが出やすい時期の目安だ。睡眠、頭痛、気分の変化を先に見ておけ。";
+            message = "PMSが出やすい時期の目安だ。睡眠、頭痛、気分の変化にも気を配っておこう。";
         } else if (status.ovulation) {
-            message = "今日は排卵日の暦上推定に当たる。確定日ではないから、体調の参考情報として扱え。";
+            message = "今日は暦から推定した排卵日だ。確定日ではない。体調の参考にする程度でいい。";
         }
 
         if (cycleStatusMessage) cycleStatusMessage.textContent = message;

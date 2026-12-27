@@ -16,6 +16,9 @@
     <link rel="manifest" href="manifest.json?v=1.9.2">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=1.9.2">
     <link rel="stylesheet" href="css/main.css?v=5.1.0-lunar-calendar">
+    <link rel="stylesheet" href="css/pressure-horizon.css?v=3.6.1">
+    <link rel="stylesheet" href="css/intel-vault.css?v=3.6.0">
+    <link rel="stylesheet" href="css/ledger.css?v=3.6.0">
 </head>
 
 <body>
@@ -80,13 +83,13 @@
                 </div>
             </div>
             <div class="brief-line"></div>
-            <p id="briefMessage">今日の状態を確認する。</p>
+            <p id="briefMessage">レイ、来たか。今日はどうだ。</p>
         </div>
 
         <div class="card operations-report-card">
             <div class="meta-label">DAILY OPERATIONS</div>
             <h2 id="operationsReportTitle">Morning Brief</h2>
-            <p id="operationsReportBody">本日の情報を整理している。</p>
+            <p id="operationsReportBody">今日の予定を確認しておく。</p>
         </div>
 
         <div class="card mission-card">
@@ -163,7 +166,7 @@
     <div class="brief-line"></div>
 
     <p id="commanderIntelMessage">
-        データを同期中だ。
+        少し待て。今、確認してる。
     </p>
 </div>
 
@@ -192,6 +195,29 @@
                 <span id="weatherHumidity">湿度 --%</span>
                 <span id="weatherPressureNote">Local sync standby</span>
             </div>
+<section class="pressure-horizon" id="pressureHorizon" aria-labelledby="pressureHorizonTitle">
+    <header class="pressure-horizon-head">
+        <div><h3 id="pressureHorizonTitle">Pressure Horizon</h3><p>48時間の気圧・気温予報 · 観測地点の現地時刻</p></div>
+        <span id="pressureHorizonStatus" role="status">SYNC</span>
+    </header>
+    <p id="pressureHorizonUnavailable" class="pressure-horizon-unavailable">新しい時間別予報を確認している。</p>
+    <div id="pressureHorizonData" hidden>
+        <svg id="pressureHorizonChart" class="pressure-horizon-chart" viewBox="0 0 320 206" role="img" aria-label="今後48時間の海面気圧と気温の予報"></svg>
+        <div class="pressure-horizon-key"><span><i class="pressure-line-key"></i>海面気圧 hPa</span><span><i class="pressure-limit-key"></i>1008 hPa以下</span><span><i class="pressure-temp-key"></i>気温 °C</span></div>
+        <div class="pressure-horizon-metrics">
+            <div><span>1008 hPa以下</span><strong id="pressureHorizonLow">--</strong><small id="pressureHorizonLowTime"></small></div>
+            <div><span>最大3時間低下</span><strong id="pressureHorizonDrop">--</strong><small id="pressureHorizonDropTime"></small></div>
+            <div><span>最大降水確率</span><strong id="pressureHorizonRain">--</strong><small id="pressureHorizonRainTime"></small></div>
+        </div>
+        <div class="pressure-horizon-scrub">
+            <label for="pressureHorizonHour">時間別確認 <output id="pressureHorizonHourText"></output></label>
+            <input type="range" id="pressureHorizonHour" min="0" max="47" step="1" value="0" aria-label="予報の時刻を選ぶ">
+            <p id="pressureHorizonValues" role="status">-- hPa · --°C · 降水 --%</p>
+        </div>
+        <p id="pressureHorizonUpdated" class="pressure-horizon-updated"></p>
+    </div>
+</section>
+
             <div class="air-quality-strip" aria-live="polite">
                 <div class="air-quality-head">
                     <span class="meta-label">AIR QUALITY</span>
@@ -201,7 +227,7 @@
                     <div class="air-metric"><span>PM2.5</span><strong>--</strong><small>判定待ち</small></div>
                     <div class="air-metric"><span>TODAY UV MAX</span><strong>--</strong><small>判定待ち</small></div>
                 </div>
-                <p id="airQualityAdvice" class="air-quality-advice">登録地点の大気情報を確認している。</p>
+                <p id="airQualityAdvice" class="air-quality-advice">空気の状態も見ておく。</p>
             </div>
             <div class="api-source">Weather &amp; air data: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></div>
         </div>
@@ -209,7 +235,7 @@
         <div id="observatoryBrief" class="card observatory-card">
             <div class="observatory-head"><div><div class="meta-label">CELESTIAL OPERATIONS</div><h2>Observatory Brief</h2><p id="observatoryLocation" class="observatory-location">Weather station sync</p></div><span id="observatoryStatus" class="observatory-status">STANDBY</span></div>
             <div class="observatory-grid"><div><span>Observation Window</span><strong id="observatoryWindow">--:--</strong></div><div><span>Moon</span><strong id="observatoryMoon">--</strong></div><div><span>Tonight’s Target</span><strong id="observatoryTarget">--</strong></div><div><span>Conditions</span><strong id="observatoryConditions">--</strong></div></div>
-            <p id="observatoryCommander" class="observatory-commander">今夜の空を確認している。</p>
+            <p id="observatoryCommander" class="observatory-commander">今夜、一緒に空を見られるか確認してる。</p>
             <button id="observatoryRetry" class="observatory-retry" type="button" hidden>RETRY OBSERVATION DATA</button>
             <div class="observatory-phase2">
                 <div class="observatory-detail-grid"><div><span>Astronomical Dark</span><strong id="observatoryDark">--:--</strong></div><div><span>Moon Rise / Set</span><strong id="observatoryMoonTimes">--:-- / --:--</strong></div></div>
@@ -228,7 +254,7 @@
 
         <div class="card condition-card">
             <h2>Today's Condition</h2>
-            <p class="condition-intro">今の状態を選べ。今日の進め方を調整する。</p>
+            <p class="condition-intro">調子はどうだ、レイ。予定は体調に合わせて調整すればいい。</p>
 
             <div class="condition-grid">
                 <button class="condition-btn" data-condition="good">元気</button>
@@ -244,18 +270,19 @@
             <h2>Today's Orders</h2>
             <ul id="todayOrders" class="order-list">
                 <li>体調を確認する</li>
-                <li>最初の任務を一つ決める</li>
-                <li>無理なら予定を減らす</li>
+                <li>今日やりたいことを一つ決める</li>
+                <li>余裕がなければ予定を減らす</li>
             </ul>
         </div>
     </section>
 
   <section id="plannerPage" class="app-page">
     <div class="title planner-title-switcher">
-        <h1 class="visually-hidden">Planner and Private Atlas</h1>
+        <h1 class="visually-hidden">Planner, Private Atlas and Ledger</h1>
         <div class="planner-mode-tabs" role="tablist" aria-label="Planner view">
             <button id="plannerModePlanner" class="planner-mode-tab active" type="button" role="tab" aria-selected="true" aria-controls="plannerPanel" data-planner-mode="planner">PLANNER</button>
             <button id="plannerModeAtlas" class="planner-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="atlasPanel" data-planner-mode="atlas">ATLAS</button>
+            <button id="plannerModeLedger" class="planner-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="ledgerPanel" data-planner-mode="ledger">LEDGER</button>
         </div>
         <p id="plannerModeSubtitle">Mission calendar</p>
     </div>
@@ -302,7 +329,7 @@
         <div class="cycle-next-card">
             <div class="meta-label">NEXT CYCLE</div>
             <div id="cycleNextHeadline" class="cycle-next-headline">未記録</div>
-            <p id="cycleForecastMessage">開始日を記録すれば、ここに見通しを出す。</p>
+            <p id="cycleForecastMessage">開始日を記録しておけば、次の目安を確認できる。</p>
         </div>
 
         <div class="cycle-actions">
@@ -399,6 +426,52 @@
         <div class="record-section-head"><span>Journey Files</span><span id="atlasJourneyCount">0 records</span></div>
         <div id="atlasJourneyList" class="atlas-journey-list"></div>
     </section>
+<section id="ledgerPanel" class="planner-mode-panel" role="tabpanel" aria-labelledby="plannerModeLedger" hidden>
+  <div class="card ledger-overview">
+    <div class="ledger-heading"><div><div class="meta-label">PERSONAL RESOURCES</div><h2>Monthly Ledger</h2></div><button id="ledgerBudgetEdit" class="ledger-small-btn" type="button">予算設定</button></div>
+    <div class="planner-month-row ledger-month-row">
+      <button id="ledgerPrevMonth" class="planner-nav-btn" type="button" aria-label="前の月">‹</button><h2 id="ledgerMonth">Month</h2><button id="ledgerNextMonth" class="planner-nav-btn" type="button" aria-label="次の月">›</button>
+    </div>
+    <div class="ledger-budget-grid">
+      <div><span>MONTHLY BUDGET</span><strong id="ledgerBudget">未設定</strong></div>
+      <div><span>SPENT</span><strong id="ledgerSpent">¥0</strong></div>
+      <div class="ledger-balance"><span>REMAINING</span><strong id="ledgerRemaining">—</strong><small id="ledgerBudgetNote">予算を決めれば、あといくら使えるか分かる。</small></div>
+    </div>
+    <div class="ledger-meter" id="ledgerMeter" hidden role="progressbar" aria-label="月の予算使用率" aria-valuemin="0" aria-valuemax="100"><span id="ledgerMeterFill"></span></div>
+    <form id="ledgerBudgetForm" class="ledger-budget-form" hidden>
+      <label for="ledgerBudgetInput">この月の予算（円）</label>
+      <div class="ledger-budget-controls"><input id="ledgerBudgetInput" type="number" inputmode="numeric" min="0" max="999999999" step="1" placeholder="例：50000" required><button class="ledger-primary" type="submit">保存</button></div>
+      <div class="ledger-form-actions"><button id="ledgerBudgetClear" type="button" class="ledger-link-btn">未設定に戻す</button><button id="ledgerBudgetCancel" type="button" class="ledger-link-btn">閉じる</button></div>
+    </form>
+    <p id="ledgerStatus" class="ledger-status" role="status" aria-live="polite"></p>
+  </div>
+
+  <div class="card planner-card ledger-calendar-card">
+    <div class="ledger-heading"><div><div class="meta-label">EXPENDITURE CALENDAR</div><h2>Daily Entries</h2></div><button id="ledgerToday" class="ledger-small-btn" type="button">今日</button></div>
+    <div class="calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+    <div id="ledgerCalendar" class="calendar-grid ledger-calendar" aria-label="支出カレンダー"></div>
+    <div class="ledger-selection"><div><span id="ledgerSelectedDate">--</span><strong id="ledgerSelectedTotal">¥0</strong></div><button id="ledgerAdd" class="ledger-primary" type="button">＋ 支出を記録</button></div>
+  </div>
+  <div id="ledgerEditor" class="card ledger-editor" hidden>
+    <div class="ledger-heading"><div><div class="meta-label">TRANSACTION LOG</div><h2 id="ledgerEditorTitle">New Entry</h2></div><button type="button" id="ledgerEditorCancel" class="ledger-small-btn">閉じる</button></div>
+    <form id="ledgerEntryForm">
+      <label class="ledger-label" for="ledgerEntryDate">日付</label><input id="ledgerEntryDate" type="date" required>
+      <label class="ledger-label" for="ledgerEntryTitle">何に使ったか</label><input id="ledgerEntryTitle" type="text" maxlength="100" placeholder="例：書籍、カフェ、交通費" required>
+      <label class="ledger-label" for="ledgerEntryAmount">金額（円）</label><input id="ledgerEntryAmount" type="number" inputmode="numeric" step="1" min="1" max="999999999" placeholder="0" required>
+      <button class="ledger-primary ledger-save-entry" type="submit">保存</button>
+      <p id="ledgerEntryError" role="status" class="ledger-status"></p>
+    </form>
+  </div>
+  <div class="card ledger-records">
+    <div class="ledger-heading"><div><div class="meta-label">RESOURCE REGISTER</div><h2 id="ledgerListTitle">月間支出一覧</h2></div><button id="ledgerFilterDay" class="ledger-small-btn" type="button" aria-pressed="false">選択日のみ</button></div>
+    <div class="ledger-table-wrap">
+      <table class="ledger-table"><thead><tr><th scope="col">日付</th><th scope="col">内容</th><th scope="col">金額</th><th scope="col"><span class="visually-hidden">操作</span></th></tr></thead><tbody id="ledgerRows"></tbody><tfoot><tr><th colspan="2" scope="row">合計</th><td id="ledgerTableTotal">¥0</td><td></td></tr></tfoot></table>
+    </div>
+    <p id="ledgerEmpty" class="ledger-empty">支出の記録はまだない。</p>
+    <p class="ledger-private">端末内保存 · Meridianの通常バックアップに含まれる。</p>
+  </div>
+</section>
+
 </section>
 
     <section id="trainingPage" class="app-page">
@@ -556,7 +629,7 @@
             <label class="headache-field-label"><span>Memo</span><input id="headacheMemo" class="archive-input" maxlength="120" placeholder="任意"></label>
         </div>
         <button id="saveHeadacheLog" class="archive-save-btn headache-save" type="button">Record Headache</button>
-        <div id="headacheCommander" class="medication-commander-message">頭痛があった時だけ残せ。毎日埋める必要はない。</div>
+        <div id="headacheCommander" class="medication-commander-message">痛みがあった時だけでいい。記録のために休む時間を削るな。</div>
     </section>
     <div class="card thirty-day-card"><div class="meta-label">30 DAY TRACE</div><h2>Condition Analysis</h2><div id="thirtyDayAnalysis">記録を分析している。</div></div>
 </section>
@@ -571,6 +644,7 @@
         <button class="archive-tab active" type="button" data-archive-tab="classified">CLASSIFIED</button>
         <button class="archive-tab" type="button" data-archive-tab="redfile">RED FILE</button>
         <button class="archive-tab" type="button" data-archive-tab="terms">TERMS</button>
+        <button class="archive-tab" type="button" data-archive-tab="intel">INTEL VAULT</button>
     </div>
     <section id="archiveClassified" class="archive-panel active"><div id="classifiedFiles" class="archive-file-list"></div></section>
     <section class="card archive-health-card archive-classified-only">
@@ -592,6 +666,29 @@
         <div class="card archive-editor-card"><textarea id="termText" class="archive-textarea" maxlength="600" placeholder="Define a rule, boundary, or commitment."></textarea><button id="saveTerm" class="archive-save-btn" type="button">Register Term</button></div>
         <div id="termList" class="archive-file-list"></div>
     </section>
+
+<section id="archiveIntel" class="archive-panel" aria-labelledby="intelVaultTitle">
+  <div class="card intel-header">
+    <div class="meta-label">INTELLIGENCE VAULT · PERSONAL REFERENCE</div>
+    <div class="intel-heading"><div><h2 id="intelVaultTitle">Intelligence Vault</h2><p>気になった資料を置いておけ。面白そうなら俺も読む。</p></div><button type="button" id="intelAdd" class="intel-btn intel-primary" aria-expanded="false" aria-controls="intelEditor">＋ 新規記録</button></div>
+    <div class="intel-summary" id="intelSummary" aria-live="polite"><span>0 件</span></div>
+  </div>
+  <form class="card intel-editor" id="intelEditor" hidden>
+    <h3 id="intelEditorTitle">新規記録</h3>
+    <label for="intelTitle">タイトル <span class="intel-required">必須</span></label><input class="archive-input" id="intelTitle" maxlength="120" required placeholder="資料名・気になったこと">
+    <label for="intelUrl">URL（任意）</label><input class="archive-input" id="intelUrl" type="url" maxlength="2048" inputmode="url" placeholder="https://…" autocomplete="off">
+    <div class="intel-form-grid"><div><label for="intelCategory">分野</label><select class="archive-select" id="intelCategory"></select></div><div><label for="intelStatus">状態</label><select class="archive-select" id="intelStatus"><option value="unread">未読</option><option value="researching">調査中</option><option value="read">読了</option></select></div></div>
+    <label for="intelDate">記録日</label><input class="archive-input" id="intelDate" type="date" required>
+    <label for="intelMemo">メモ・自分の考え</label><textarea class="archive-textarea" id="intelMemo" maxlength="4000" rows="5" placeholder="何が気になったか、あとで調べたいこと、気づき…"></textarea>
+    <div class="intel-actions"><button type="button" id="intelCancel" class="intel-btn">キャンセル</button><button type="submit" class="intel-btn intel-primary">保存</button></div>
+  </form>
+  <div class="card intel-filter"><label for="intelSearch">検索</label><input class="archive-input" id="intelSearch" type="search" placeholder="タイトル・メモ・URLから検索" autocomplete="off">
+    <div class="intel-form-grid"><div><label for="intelFilterCategory">分野</label><select class="archive-select" id="intelFilterCategory"></select></div><div><label for="intelFilterStatus">状態</label><select class="archive-select" id="intelFilterStatus"><option value="">全状態</option><option value="unread">未読</option><option value="researching">調査中</option><option value="read">読了</option></select></div></div>
+    <label for="intelSort">並び順</label><select class="archive-select" id="intelSort"><option value="new">記録日が新しい順</option><option value="old">記録日が古い順</option><option value="title">タイトル順</option></select>
+  </div>
+  <p id="intelNotice" class="intel-notice" role="status" aria-live="polite"></p>
+  <div id="intelList" class="archive-file-list intel-list"></div>
+</section>
 
     <div class="card vestige-photo-card legacy-album-hidden" hidden>
         <div class="vestige-photo-header">
@@ -986,45 +1083,47 @@
 
 <script src="js/boot.js?v=3.0.0"></script>
 <script src="js/sounds.js?v=3.1.0"></script>
-<script src="js/navigation.js?v=3.1.0-sounds"></script>
+<script src="js/navigation.js?v=3.6.1"></script>
 <script src="js/relationship.js?v=3.5.2-bugfix"></script>
-<script src="js/mission.js?v=3.5.2-bugfix"></script>
+<script src="js/mission.js?v=3.6.1"></script>
 
 <script src="js/cycle-core.js?v=3.5.2-bugfix"></script>
-<script src="js/planner.js?v=3.5.2-bugfix"></script>
+<script src="js/planner.js?v=3.6.0"></script>
 <script src="js/holidays.js?v=1.0.0"></script>
 <script src="js/medication-knowledge.js?v=3.5.2-bugfix"></script>
 <script src="js/medication-settings.js?v=1.0.0"></script>
-<script src="js/health.js?v=3.5.2-bugfix"></script>
+<script src="js/health.js?v=3.6.1"></script>
 <script src="js/headache-log.js?v=1.2.0-collapsible-archive"></script>
-<script src="js/cycleInsight.js?v=3.5.2-bugfix"></script>
-<script src="js/weather.js?v=3.5.2-bugfix"></script>
+<script src="js/cycleInsight.js?v=3.6.1"></script>
+<script src="js/weather.js?v=3.6.1"></script>
+<script src="js/pressure-horizon.js?v=3.6.1"></script>
 <script src="js/weather-history.js?v=3.5.2-bugfix"></script>
 <script src="js/air-quality.js?v=3.5.2-bugfix"></script>
 <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
-<script src="js/observatory.js?v=3.5.2-bugfix"></script>
-<script src="js/space-weather.js?v=3.5.2-bugfix"></script>
-<script src="js/condition.js?v=3.5.2-bugfix"></script>
-<script src="js/dailyBrief.js"></script>
-<script src="js/desk.js"></script>
+<script src="js/observatory.js?v=3.6.1"></script>
+<script src="js/space-weather.js?v=3.6.1"></script>
+<script src="js/condition.js?v=3.6.1"></script>
+<script src="js/dailyBrief.js?v=3.6.1"></script>
+<script src="js/desk.js?v=3.6.1"></script>
 
-<script src="js/messages.js"></script>
-<script src="js/observations.js"></script>
-<script src="js/analysis.js"></script>
-<script src="js/advice.js"></script>
-<script src="js/closings.js"></script>
-<script src="js/personality.js"></script>
-<script src="js/memory.js"></script>
-<script src="js/engine.js"></script>
+<script src="js/messages.js?v=3.6.1"></script>
+<script src="js/observations.js?v=3.6.1"></script>
+<script src="js/analysis.js?v=3.6.1"></script>
+<script src="js/advice.js?v=3.6.1"></script>
+<script src="js/closings.js?v=3.6.1"></script>
+<script src="js/personality.js?v=3.6.1"></script>
+<script src="js/memory.js?v=3.6.1"></script>
+<script src="js/engine.js?v=3.6.1"></script>
 
-<script src="js/commander-messages.js"></script>
-<script src="js/commander.js?v=3.5.2-bugfix"></script>
-<script src="js/insights.js?v=3.5.2-bugfix"></script>
+<script src="js/commander-messages.js?v=3.6.1"></script>
+<script src="js/commander.js?v=3.6.1"></script>
+<script src="js/insights.js?v=3.6.1"></script>
 
 <script src="js/training.js?v=3.5.2-bugfix"></script>
-<script src="js/archive.js?v=4.1.0-atlas-scope"></script>
+<script src="js/archive.js?v=3.6.1"></script>
+<script src="js/intel-vault.js?v=3.6.1"></script>
 <script src="js/update.js?v=1.9.1-album-hotfix"></script>
-<script src="js/backup.js?v=3.5.2-bugfix"></script>
+<script src="js/backup.js?v=3.6.0"></script>
 
     <!-- Meridian Updater -->
     <div
@@ -1101,7 +1200,8 @@
 
 
     <script src="js/photo-db.js?v=3.5.2-bugfix"></script>
-    <script src="js/atlas.js?v=1.0.1"></script>
+    <script src="js/atlas.js?v=3.6.0"></script>
+    <script src="js/ledger.js?v=3.6.1"></script>
     <script src="js/desk-image.js?v=1.0.1-image-tap"></script>
     <script src="js/vestige-photo.js?v=1.9.1-album-hotfix"></script>
     <script src="js/photo-backup.js"></script>

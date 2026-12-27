@@ -1,0 +1,43 @@
+.pressure-horizon{border-top:1px solid rgba(212,175,55,.19);padding-top:14px;margin-top:15px;min-width:0}
+.pressure-horizon [hidden]{display:none!important}
+.pressure-horizon-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.pressure-horizon-head h3{font-size:15px;letter-spacing:.07em;margin:0 0 3px;font-weight:650;color:var(--color-text)}
+.pressure-horizon-head p{font-size:11px;line-height:1.5;color:var(--color-muted);margin:0}
+#pressureHorizonStatus{font-size:10px;letter-spacing:.12em;color:var(--color-muted);padding-top:2px;white-space:nowrap}
+#pressureHorizonStatus[data-state=ready]{color:var(--color-gold)}
+#pressureHorizonStatus[data-state=partial]{color:#e8b887}
+.pressure-horizon-unavailable{font-size:13px;line-height:1.6;color:var(--color-muted);margin:12px 0 0}
+.pressure-horizon-chart{display:block;width:100%;height:auto;margin-top:8px;overflow:visible}
+.ph-low-region{fill:rgba(225,135,144,.10)}
+.ph-grid{stroke:rgba(255,255,255,.14);stroke-width:.7}
+.ph-axis{fill:var(--color-muted);font:9px var(--font-main,sans-serif)}
+.ph-threshold{stroke:#e7a5ad;stroke-width:1;stroke-dasharray:4 3}
+.ph-threshold-label{fill:#e7a5ad;font:9px var(--font-main,sans-serif)}
+.ph-curve{stroke:#c3dbea;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.ph-point{fill:#c3dbea}.ph-low-point{fill:#e7a5ad}
+.ph-marker{stroke:var(--color-gold);stroke-width:.8;stroke-dasharray:2 2}
+.ph-marker-dot{fill:var(--color-gold);stroke:#162139;stroke-width:1}
+.pressure-horizon-key{display:flex;flex-wrap:wrap;gap:5px 13px;color:var(--color-muted);font-size:10px;margin:2px 0 12px}
+.pressure-horizon-key span{display:inline-flex;align-items:center;gap:5px}
+.pressure-horizon-key i{width:12px;height:0;display:inline-block;border-top:2px solid #c3dbea}
+.pressure-horizon-key i.pressure-limit-key{border-top:1px dashed #e7a5ad}
+.pressure-horizon-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pressure-horizon-metrics>div{background:rgba(255,255,255,.035);border:1px solid rgba(212,175,55,.13);padding:7px 6px;border-radius:7px;min-width:0;display:grid;gap:3px;align-content:start}
+.pressure-horizon-metrics span{font-size:10px;line-height:1.25;color:var(--color-muted);overflow-wrap:anywhere}
+.pressure-horizon-metrics strong{font-size:13px;line-height:1.3;color:var(--color-text);font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pressure-horizon-metrics small{font-size:10px;line-height:1.4;color:var(--color-muted);overflow-wrap:anywhere}
+.pressure-horizon-scrub{margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.08)}
+.pressure-horizon-scrub label{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--color-muted)}
+.pressure-horizon-scrub output{color:var(--color-gold);font-variant-numeric:tabular-nums}
+#pressureHorizonHour{display:block;width:100%;margin:7px 0 2px;accent-color:var(--color-gold);height:22px;cursor:pointer}
+#pressureHorizonValues{font-size:12px;color:var(--color-text);margin:0;min-height:1.5em;font-variant-numeric:tabular-nums}
+.pressure-horizon-updated{font-size:10px;color:var(--color-muted);line-height:1.5;margin:8px 0 0}
+@media(max-width:330px){.pressure-horizon-metrics>div{padding:6px 4px}.pressure-horizon-metrics strong{font-size:12px}}
+
+/* Separate, aligned temperature scale within Pressure Horizon. */
+.ph-temp-curve{stroke:#e5bc75;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.ph-temp-point{fill:#e5bc75}
+.ph-temp-axis{fill:#e5bc75;font:9px var(--font-main,sans-serif)}
+.ph-temp-zero{stroke:rgba(229,188,117,.3);stroke-width:.7;stroke-dasharray:2 3}
+.ph-temp-marker-dot{fill:#e5bc75;stroke:#162139;stroke-width:1}
+.pressure-horizon-key i.pressure-temp-key{border-top:2px solid #e5bc75}

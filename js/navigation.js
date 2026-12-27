@@ -5,11 +5,11 @@
     const messageBox = document.getElementById("message");
     const migrations = { focusPage: "trainingPage", vestigePage: "archivePage" };
     const pageMessages = {
-        deskPage: "司令室だ。今日の状態を確認する。",
-        plannerPage: "予定を確認する。抜けがないようにしろ。",
-        trainingPage: "身体を動かす。無理はせず、記録は正確に。",
-        healthPage: "体調を見せろ。無理は許可しない。",
-        archivePage: "必要な記録だけを開く。"
+        deskPage: "戻ったな、レイ。今日の具合はどうだ。",
+        plannerPage: "予定を見よう。足りない記録はあとで足せばいい。",
+        trainingPage: "身体を動かすか。無理はせず、記録は正確に残そう。",
+        healthPage: "今日の具合を聞かせてくれ。無理はするな。",
+        archivePage: "さて、どの記録を見返そうか。"
     };
 
     function switchPage(pageId) {

@@ -1,0 +1,36 @@
+#archiveIntel { color:var(--color-text); }
+#archiveIntel .intel-header { padding:16px; margin-bottom:12px; }
+#archiveIntel .intel-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:7px; }
+#archiveIntel h2 { margin:0 0 6px; font-size:20px; line-height:1.2; }
+#archiveIntel .intel-heading p { color:var(--color-muted); font-size:13px; line-height:1.6; margin:0; }
+#archiveIntel .intel-btn { min-height:44px; padding:9px 13px; border:1px solid var(--color-card-border); border-radius:11px; background:rgba(255,255,255,.035); color:var(--color-text); font:inherit; font-size:13px; cursor:pointer; white-space:nowrap; }
+#archiveIntel .intel-btn:focus-visible,#archiveIntel a:focus-visible { outline:2px solid var(--color-gold); outline-offset:2px; }
+#archiveIntel .intel-primary { background:rgba(212,175,55,.09); color:var(--color-gold); border-color:rgba(212,175,55,.3); font-weight:700; }
+#archiveIntel .intel-summary { display:flex; flex-wrap:wrap; gap:6px 13px; margin-top:15px; border-top:1px solid var(--color-card-border); padding-top:12px; font-size:12px; color:var(--color-muted); font-variant-numeric:tabular-nums; }
+#archiveIntel .intel-summary strong { color:var(--color-gold); font-size:14px; font-weight:650; }
+#archiveIntel .intel-editor, #archiveIntel .intel-filter { padding:15px; margin-bottom:12px; display:grid; gap:8px; min-width:0; }
+#archiveIntel .intel-editor[hidden] { display:none!important; }
+#archiveIntel .intel-editor h3 { margin:0 0 5px; font-size:16px; }
+#archiveIntel label { display:block; font-size:12px; color:var(--color-muted); margin:0 0 3px; line-height:1.5; }
+#archiveIntel .intel-required { font-size:10px; color:var(--color-gold); }
+#archiveIntel .archive-input,#archiveIntel .archive-select,#archiveIntel .archive-textarea { box-sizing:border-box; min-width:0; font-size:16px; padding:10px; min-height:44px; }
+#archiveIntel .archive-textarea { min-height:110px; }
+#archiveIntel .intel-form-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+#archiveIntel .intel-form-grid > div { min-width:0; }
+#archiveIntel .intel-actions { display:flex; gap:7px; justify-content:flex-end; align-items:center; flex-wrap:wrap; }
+#archiveIntel .intel-actions .intel-primary { min-width:92px; }
+#archiveIntel .intel-notice { margin:8px 2px 12px; font-size:12px; color:var(--color-muted); white-space:pre-wrap; }
+#archiveIntel .intel-notice:empty { display:none; }
+#archiveIntel .intel-notice[data-kind="error"] { color:#e6a1a8; }
+#archiveIntel .intel-record { min-width:0; padding:14px; border-left:2px solid rgba(212,175,55,.45); overflow-wrap:anywhere; }
+#archiveIntel .intel-record h3 { font-size:16px; line-height:1.4; margin:10px 0 7px; }
+#archiveIntel .intel-record .intel-record-meta { display:flex; align-items:center; flex-wrap:wrap; gap:5px 9px; color:var(--color-muted); font-size:12px; }
+#archiveIntel .intel-record .intel-record-status { padding:3px 7px; border:1px solid var(--color-card-border); border-radius:6px; color:var(--color-muted); }
+#archiveIntel .intel-record .intel-record-status[data-state="researching"] { color:var(--color-gold); border-color:rgba(212,175,55,.35); }
+#archiveIntel .intel-record .intel-record-status[data-state="read"] { color:#a3c3ad; border-color:rgba(120,170,140,.3); }
+#archiveIntel .intel-record .intel-memo { color:var(--color-text); font-size:14px; margin:8px 0 11px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+#archiveIntel .intel-record .intel-link { display:inline-flex; align-items:center; min-height:44px; max-width:100%; overflow-wrap:anywhere; color:var(--color-gold); font-size:13px; text-decoration:underline; text-underline-offset:3px; }
+#archiveIntel .intel-record .intel-record-controls { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; border-top:1px solid var(--color-card-border); margin-top:6px; padding-top:9px; }
+#archiveIntel .intel-record .intel-delete { color:#c8999e; }
+#archiveIntel .intel-empty { padding:22px 16px; line-height:1.7; font-size:14px; }
+@media(max-width:360px){#archiveIntel .intel-heading{align-items:flex-start;flex-direction:column}#archiveIntel .intel-form-grid{grid-template-columns:minmax(0,1fr)}}

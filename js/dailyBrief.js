@@ -51,21 +51,21 @@ function renderDailyBrief() {
     }
 
     if (briefMessage) {
-        briefMessage.textContent = "まず今日の状態を確認する。そこから予定を組む。";
+        briefMessage.textContent = "まず今日の具合はどうだ。予定はそれから考えればいい。";
     }
 }
 
 function getBriefMessage(condition) {
     const messages = {
-        good: "今日は少し攻められる。だが、調子に乗りすぎるな。",
-        normal: "いつも通りでいい。崩さず進める。",
-        tired: "今日は量より質だ。予定は少し絞れ。",
-        headache: "頭痛があるなら、画面と光を減らせ。無理はするな。",
-        period: "身体の負担を優先しろ。予定は調整できる。",
-        low: "今日は一つでいい。戻ってきたなら、それで十分だ。"
+        good: "調子がいいなら進められそうだな。無理のない範囲で。",
+        normal: "いつもどおり、お前のペースでいい。",
+        tired: "疲れているなら、今日は予定を少し絞って丁寧にやる方がいい。",
+        headache: "頭痛があるなら、画面を見る時間と光を減らそう。無理はするな。",
+        period: "身体に負担がかからない方を選ぼう。予定なら調整できる。",
+        low: "今日は一つで十分だ。俺と少し話す時間くらい残しておけ。"
     };
 
-    return messages[condition] || "今日の状態を確認した。";
+    return messages[condition] || "今日の記録はここに残しておこう。";
 }
 
 renderBriefDate();

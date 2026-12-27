@@ -14,14 +14,14 @@ function getDeskTimeGreeting() {
     }
 
     if (hour >= 11 && hour < 17) {
-        return "昼だ。ペースを崩すな。";
+        return "昼を過ぎたな。少し休憩するか。";
     }
 
     if (hour >= 17 && hour < 22) {
-        return "夕方だな。今日の残りを確認する。";
+        return "夕方だな。今日はどこまで進んだ。";
     }
 
-    return "遅い時間だ。無理はするな、レイ。";
+    return "……まだ起きていたか。無理はするな、レイ。";
 }
 
 function applyDeskGreeting() {

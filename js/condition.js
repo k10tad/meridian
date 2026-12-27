@@ -8,7 +8,7 @@ const todayOrdersList = document.getElementById("todayOrders");
 
 const conditionData = {
     good: {
-        line: "顔色は悪くない。今日は少し攻められそうだ。",
+        line: "調子はいいようだな。無理のない範囲でやろう。",
         orders: [
             "25分集中を2回",
             "ボクシングを軽く1セット",
@@ -18,7 +18,7 @@ const conditionData = {
     },
 
     normal: {
-        line: "いつも通りでいい。崩さず進めるぞ。",
+        line: "いつもどおりでいい。お前のやり方で進めよう。",
         orders: [
             "25分集中を1回",
             "今日の予定を確認する",
@@ -28,7 +28,7 @@ const conditionData = {
     },
 
     tired: {
-        line: "了解した。今日は量より質だ。",
+        line: "そうか。今日は量を減らして、丁寧にやる方がいいな。",
         orders: [
             "作業は20分だけ",
             "予定を一つ減らす",
@@ -38,7 +38,7 @@ const conditionData = {
     },
 
     headache: {
-        line: "頭痛か。画面を見すぎるな。照明も落とせ。",
+        line: "頭痛か。画面を見る時間を減らして、照明も落としておこう。",
         orders: [
             "水を飲む",
             "強い運動はしない",
@@ -48,7 +48,7 @@ const conditionData = {
     },
 
     period: {
-        line: "記録した。今日は身体の負担を優先して考える。",
+        line: "分かった。今日は身体に負担の少ない予定にしよう。",
         orders: [
             "運動は軽めにする",
             "温かくして過ごす",
@@ -58,7 +58,7 @@ const conditionData = {
     },
 
     low: {
-        line: "分かった。今日はノルマを半分にする。",
+        line: "分かった。今日は普段の半分くらいでいい。",
         orders: [
             "一つだけ終わらせれば十分",
             "1分だけ身体を動かす",
@@ -143,7 +143,7 @@ function syncConditionDay() {
     if (displayedConditionDate === today) return;
     displayedConditionDate = today;
     if (localStorage.getItem("meridianConditionDate") === today) loadTodayCondition();
-    else { conditionButtons.forEach(button => button.classList.remove("selected")); renderOrders(["体調を確認する","最初の任務を一つ決める","無理なら予定を減らす"]); }
+    else { conditionButtons.forEach(button => button.classList.remove("selected")); renderOrders(["体調を確認する","最初に取りかかることを一つ決める","無理なら予定を減らす"]); }
 }
 window.setInterval(syncConditionDay,15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncConditionDay();});

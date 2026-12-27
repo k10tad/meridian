@@ -3,7 +3,7 @@
 // Commander image refresh
 //========================
 
-const MERIDIAN_SW_VERSION = "meridian-runtime-5.5.2-data-integrity";
+const MERIDIAN_SW_VERSION = "meridian-runtime-5.6.1-temperature-canon";
 const MERIDIAN_ROOT = new URL("./", self.location.href).pathname;
 
 self.addEventListener("install", function () {

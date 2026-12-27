@@ -41,7 +41,10 @@ window.MeridianCommanderEngine = {
         const obs = window.MeridianCommanderObservations.weather;
 
         if (!weather) return "";
-        if (Number(weather.pressure) <= 1008) return this.pick(obs.lowPressure);
+        if (Number(weather.pressure) <= 1008) {
+            const line = this.pick(obs.lowPressure);
+            return /気圧/.test(line) ? line : "気圧は低めだ。" + line;
+        }
         if (weather.text && (weather.text.includes("雨") || weather.text.includes("雷"))) return this.pick(obs.rain);
         return this.pick(obs.stable);
     },
@@ -50,10 +53,23 @@ window.MeridianCommanderEngine = {
         const health = data.health || {};
         const obs = window.MeridianCommanderObservations.health;
 
-        if (health.headache) return this.pick(obs.headache);
-        if (health.dizzy) return this.pick(obs.dizzy);
-        if (data.cycle.isPeriod || health.period) return this.pick(obs.period);
-        if (data.cycle.isPmsWindow || health.pms) return this.pick(obs.pms);
+        if (health.headache) {
+            const line = this.pick(obs.headache);
+            return (/頭痛|痛み/.test(line) ? line : "頭痛の記録があるな。" + line)
+                + (health.dizzy ? " めまいも記録されている。急な動きは避けよう。" : "");
+        }
+        if (health.dizzy) {
+            const line = this.pick(obs.dizzy);
+            return /めまい|ふらつき/.test(line) ? line : "めまいも記録されている。" + line;
+        }
+        if (data.cycle.isPeriod || health.period) {
+            const line = this.pick(obs.period);
+            return /生理/.test(line) ? line : "生理中の記録があるな。" + line;
+        }
+        if (data.cycle.isPmsWindow || health.pms) {
+            const line = this.pick(obs.pms);
+            return /PMS/.test(line) ? line : "PMSが出やすい時期の目安だ。" + line;
+        }
         return this.pick(obs.stable);
     },
 
@@ -132,36 +148,31 @@ window.MeridianCommanderEngine = {
         const analysisKey = commanderAnalyze(data);
         const adviceKey = commanderChooseAdviceKey(data, analysisKey);
         const relationship = data.relationship || { affinity: 18 };
-        const lines = [];
-
-        lines.push(this.getGreeting());
-        lines.push(this.getWeatherObservation(data));
-        lines.push(this.getHealthObservation(data));
+        const report = [this.getGreeting(), this.getWeatherObservation(data), this.getHealthObservation(data)].filter(Boolean);
+        const situation = [];
 
         if (data.missionPercent >= 100) {
-            lines.push(this.pick(window.MeridianCommanderAnalysis.missionComplete));
+            situation.push(this.pick(window.MeridianCommanderAnalysis.missionComplete));
         } else if (data.missionPercent >= 80) {
-            lines.push(this.pick(window.MeridianCommanderAnalysis.missionFocused));
+            situation.push(this.pick(window.MeridianCommanderAnalysis.missionFocused));
         } else {
-            lines.push(this.getPlannerObservation(data));
-            lines.push(this.pick(window.MeridianCommanderAnalysis[analysisKey]));
-            lines.push(this.pick(window.MeridianCommanderAdvice[adviceKey]));
+            situation.push(this.getPlannerObservation(data));
+            // On ordinary days the planner and advice already express the practical conclusion.
+            // Keep the explicit load analysis on recovery or heavy days.
+            if (analysisKey !== "normalDay") situation.push(this.pick(window.MeridianCommanderAnalysis[analysisKey]));
+            situation.push(this.pick(window.MeridianCommanderAdvice[adviceKey]));
         }
 
-        this.getCalendarObservation().forEach(function (line) {
-            lines.push(line);
-        });
-
         const memoryLine = commanderGetMemoryObservation();
-        if (memoryLine) lines.push(memoryLine);
-
-        const personalityLine = commanderGetPersonalityLine(relationship.affinity || 0);
-        if (personalityLine) lines.push(personalityLine);
-
-        lines.push(this.pick(window.MeridianCommanderClosings));
+        if (memoryLine) report.push(memoryLine);
+        const calendarLine = risk < 3 && !memoryLine ? this.pick(this.getCalendarObservation()) : "";
+        const personalityLine = commanderGetPersonalityLine(relationship.affinity || 0)
+            || this.pick(window.MeridianCommanderClosings);
+        const afterword = [calendarLine, personalityLine].filter(Boolean);
+        const paragraphs = [report, situation, afterword].map(lines => lines.filter(Boolean).join(" ")).filter(Boolean);
 
         return {
-            message: lines.filter(Boolean).join("\n\n"),
+            message: paragraphs.join("\n\n"),
             risk: risk,
             readiness: readiness,
             priorities: this.buildPriorityList(data, readiness)
@@ -173,17 +184,13 @@ window.MeridianCommanderEngine = {
         const health = data.health || {};
 
         if (health.headache) {
-            lines.push("頭痛があるなら、今日は少し抑えろ。");
+            lines.push("頭痛の記録があるな。今日は負担を少し減らそう。");
         } else if (data.cycle.isPeriod || health.period) {
-            lines.push("今日は身体を優先しろ。");
+            lines.push("今日は身体に負担がかからない方を選ぼう。");
         } else if (data.weather && Number(data.weather.pressure) <= 1008) {
-            lines.push("気圧が低い。無理に押し切るな。");
+            lines.push("気圧が低めだ。予定は少し軽くしておこう。");
         } else {
-            lines.push("今日の状況は確認済みだ。");
-        }
-
-        if (data.relationship && Number(data.relationship.affinity) >= 50) {
-            lines.push("一つずつでいい。");
+            lines.push("今日の記録も一緒に見よう。");
         }
 
         return lines.filter(Boolean).join(" ");

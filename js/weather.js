@@ -190,10 +190,10 @@
     }
 
     function getCommanderWeatherLine(pressure, weatherText) {
-        if (pressure <= 1000) return "現地気圧が低い。今日は頭痛に注意しろ。予定は詰めすぎるな。";
-        if (weatherText.includes("雨") || weatherText.includes("雷")) return "現地は天候が崩れている。移動と体調に気を付けろ。";
-        if (pressure <= 1008) return "気圧がやや低い。無理に押し切るな。";
-        return "Local conditions synced. 今日は通常通り進められる。";
+        if (pressure <= 1000) return "レイ、気圧がかなり低い。頭痛に気を付けろ。予定には余裕を残しておけ。";
+        if (weatherText.includes("雨") || weatherText.includes("雷")) return "天気が崩れてるな。出るなら足元と体調に気を付けろ。";
+        if (pressure <= 1008) return "気圧が少し低いな。体調に合わせればいい。";
+        return "気象条件は落ち着いてる。あとはお前の調子次第だな。";
     }
 
     function extractWeatherValues(current) {
@@ -249,7 +249,7 @@
             commanderLine: commanderLine,
             stale: stale, savedAt: Number(savedAt) || Date.now()
         }));
-        if (forecast && !stale) localStorage.setItem("meridianWeatherForecast", JSON.stringify({ savedAt: Number(savedAt) || Date.now(), location: currentLocation, hourly: forecast.hourly || null, daily: forecast.daily || null }));
+        if (forecast && !stale) localStorage.setItem("meridianWeatherForecast", JSON.stringify({ savedAt: Number(savedAt) || Date.now(), location: currentLocation, timezone: forecast.timezone || currentLocation.timezone, utc_offset_seconds: forecast.utc_offset_seconds, hourly: forecast.hourly || null, daily: forecast.daily || null }));
         else localStorage.removeItem("meridianWeatherForecast");
         if (!stale) saveDailyWeatherSnapshot(values, weatherInfo, savedAt);
 
@@ -275,7 +275,11 @@
         return Boolean(
             cache && cache.forecast && cache.forecast.hourly &&
             Array.isArray(cache.forecast.hourly.time) &&
-            cache.forecast.hourly.time.length > 0
+            cache.forecast.hourly.time.length >= 48 &&
+            Array.isArray(cache.forecast.hourly.pressure_msl) && cache.forecast.hourly.pressure_msl.length === cache.forecast.hourly.time.length &&
+            Array.isArray(cache.forecast.hourly.temperature_2m) && cache.forecast.hourly.temperature_2m.length === cache.forecast.hourly.time.length &&
+            Array.isArray(cache.forecast.hourly.precipitation_probability) && cache.forecast.hourly.precipitation_probability.length === cache.forecast.hourly.time.length &&
+            (typeof cache.forecast.timezone === "string" || Number.isFinite(cache.forecast.utc_offset_seconds))
         );
     }
 
@@ -311,10 +315,10 @@
             latitude: String(currentLocation.latitude),
             longitude: String(currentLocation.longitude),
             current: "temperature_2m,relative_humidity_2m,weather_code,pressure_msl",
-            hourly: "cloud_cover,visibility,precipitation_probability,wind_speed_10m",
+            hourly: "cloud_cover,visibility,precipitation_probability,wind_speed_10m,pressure_msl,temperature_2m",
             daily: "sunrise,sunset",
             timezone: String(currentLocation.timezone || "auto"),
-            forecast_days: "2"
+            forecast_days: "4"
         });
 
         weatherRequest = (async function () {
@@ -336,7 +340,7 @@
                     savedAt: savedAt,
                     locationKey: getLocationKey(currentLocation),
                     current: data.current,
-                    forecast: { hourly: data.hourly || null, daily: data.daily || null }
+                    forecast: { timezone: data.timezone || currentLocation.timezone, utc_offset_seconds: data.utc_offset_seconds, hourly: data.hourly || null, daily: data.daily || null }
                 }));
                 window.clearTimeout(retryTimer);
                 return true;

@@ -669,14 +669,14 @@ function renderPlanner() {
 
 if (prevMonthButton) {
     prevMonthButton.addEventListener("click", function () {
-        plannerDate.setMonth(plannerDate.getMonth() - 1);
+        plannerDate.setDate(1); plannerDate.setMonth(plannerDate.getMonth() - 1);
         renderPlanner();
     });
 }
 
 if (nextMonthButton) {
     nextMonthButton.addEventListener("click", function () {
-        plannerDate.setMonth(plannerDate.getMonth() + 1);
+        plannerDate.setDate(1); plannerDate.setMonth(plannerDate.getMonth() + 1);
         renderPlanner();
     });
 }
@@ -714,7 +714,9 @@ document.querySelectorAll('[data-close-record-modal="cycle"]').forEach(function 
 window.addEventListener("meridianHolidaysUpdated", renderPlanner);
 window.MeridianPlanner = {
     render: renderPlanner,
-    getSelectedDate: function () { return new Date(selectedDate.getTime()); }
+    getSelectedDate: function () { return new Date(selectedDate.getTime()); },
+    getViewMonth: function () { return new Date(plannerDate.getFullYear(),plannerDate.getMonth(),1,12); },
+    setSelectedDate: function (date) { if(!(date instanceof Date)||Number.isNaN(date.getTime()))return; selectedDate=new Date(date.getTime()); plannerDate=new Date(date.getFullYear(),date.getMonth(),1,12); renderPlanner(); }
 };
 
 renderPlanner();

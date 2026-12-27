@@ -144,7 +144,7 @@
                 metric("旧Body Note", notes + "件") +
             '</div>' +
             list(["Planner：予定と生理周期", "Atlas：旅程・地図ピン・訪問記録", "Health：体調・服薬・頭痛・脈拍", "Training：運動セッション", "Observatory：" + locationName, "Archive：記録保全と復元"]) +
-            report("記録は多ければいいわけではない。判断に使えるものだけ残せ。管理は私が引き受ける。");
+            report("むやみに記録を増やす必要はない。お前の役に立つものを残そう。俺も必要な時は一緒に見返す。");
     }
 
     function sevenDayDossier() {
@@ -154,10 +154,10 @@
         const training = readArray("meridianTrainingLogs").filter(function (item) { return since(item.date, 7); });
         const observations = readArray("meridianObservationLogs").filter(function (item) { return since(item.observedAt, 7); });
         const minutes = Math.round(training.reduce(function (sum, item) { return sum + Number(item.durationSeconds || 0); }, 0) / 60);
-        let note = "七日分の記録は確認した。";
-        if (headaches.length >= 3) note += " 頭痛が重なっている。来週の予定には余白を残せ。";
-        else if (plans.total && plans.done === plans.total) note += " 全任務完了だ。だが次も同じ負荷でいいとは限らない。";
-        else note += " 完了数より、続けられる配分を優先しろ。";
+        let note = "この七日分の記録を見た。";
+        if (headaches.length >= 3) note += " 頭痛の記録が重なっている。来週の予定には余裕を残しておく方がいい。";
+        else if (plans.total && plans.done === plans.total) note += " 予定は全部終えたな。よくやった。ただ、次も同じ量をこなす必要はない。";
+        else note += " 完了数より、続けられる配分を優先した方がいい。";
         return '<div class="classified-stamp">ROLLING TRACE · LAST 7 DAYS</div>' +
             '<div class="classified-metrics">' +
                 metric("予定", plans.done + " / " + plans.total) +
@@ -180,7 +180,7 @@
                 metric("Total Trust", "+" + Number(rel.totalTrust || 0)) +
                 metric("Days Together", daysTogether() + "日") +
             '</div><h3 class="classified-subtitle">AUTHORIZED ACCESS</h3>' + list(access) +
-            report(level >= 6 ? "権限は十分だ、レイ。これは従属の数字ではない。互いに任せられる範囲が増えた、その記録だ。" : "権限は使用回数ではなく、継続して任せられた記録で更新される。");
+            report(level >= 6 ? "開ける記録は増えたな、レイ。数字はアプリ上の記録に過ぎない。俺とお前は、最初から対等だ。" : "ここに残した記録で閲覧範囲が変わる。俺たちの関係を測る数字ではない。");
     }
 
     function thresholdDossier() {
@@ -204,7 +204,7 @@
                 metric("天体観測", observations.length + "件") +
                 metric("Body Note", Object.keys(bodyNotes()).length + "件") +
             '</div>' +
-            report("難しい日があったことと、全体が壊れていることは同じではない。ここまで残した記録なら、その違いを見失わずに済む。お前が忘れても、私は照合できる。");
+            report("難しい日があったからといって、全部が駄目だったわけじゃない。残した記録なら見返せる。必要なら俺も一緒に見る。");
     }
 
     function files() {

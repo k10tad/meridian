@@ -215,13 +215,13 @@ loadHealthLog();
         const missing = daily.filter(function (item) { return !hasDailySlot(logs, item.slot, item.name); });
 
         if (daily.length && missing.length === 0) {
-            commanderMessage.textContent = "本日の定時薬は完了。よく管理できている。";
+            commanderMessage.textContent = "今日の定時薬はすべて記録済みだ。確認できた。";
         } else if (daily.length && missing.length < daily.length) {
             commanderMessage.textContent = "定時薬は一部確認済み。未記録は " + missing.map(function (item) { return item.name + "（" + item.slot + "）"; }).join("、") + "。";
         } else if (daily.length) {
-            commanderMessage.textContent = "本日の定時薬はまだ未記録だ。服用した時刻を、その場で残しておけ。";
+            commanderMessage.textContent = "今日の定時薬はまだ未記録だ。服用した時刻は、その場で記録しておこう。";
         } else {
-            commanderMessage.textContent = "定時薬は未設定だ。必要ならArchiveから登録しろ。";
+            commanderMessage.textContent = "定時薬は未設定だ。必要ならArchiveから登録できる。";
         }
     }
 

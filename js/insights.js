@@ -23,7 +23,7 @@
             ? window.MeridianAirQuality.getAssessment()
             : null;
 
-        if (holiday) parts.push("今日は" + (holiday.localName || holiday.name || "祝日") + "だ。休息も予定として扱え。");
+        if (holiday) parts.push("今日は" + (holiday.localName || holiday.name || "祝日") + "だ。休む時間も予定に入れておこう。");
         if (air && air.advice) parts.push(air.advice);
         return parts.join("");
     }
@@ -144,8 +144,8 @@
         const environment = environmentBrief();
         title.textContent = night ? "Night Report" : "Morning Brief";
         const report = night
-            ? "予定 " + done + "/" + plans.length + "件完了。服薬記録 " + meds.length + "件。" + (health.headache ? "頭痛あり。明日は負荷を下げろ。" : "重大な体調記録はない。今日はここで切り上げろ。")
-            : "本日の予定は" + plans.length + "件。" + (Number.isFinite(weather.pressure) && weather.pressure > 0 && !weather.stale ? (weather.pressure <= 1008 ? "気圧は低めだ。無理に詰め込むな。" : "気象条件は通常範囲。") : "気象情報は判定待ちだ。") + (meds.length ? "服薬記録は既にある。" : "服薬したらその場で記録しろ。");
+            ? "予定 " + done + "/" + plans.length + "件完了。服薬記録 " + meds.length + "件。" + (health.headache ? "頭痛の記録があるな。明日は負担を減らした方がいい。" : "大きな体調の変化は記録されていない。今日はここまででいい。")
+            : "本日の予定は" + plans.length + "件。" + (Number.isFinite(weather.pressure) && weather.pressure > 0 && !weather.stale ? (weather.pressure <= 1008 ? "気圧は低めだ。予定には余白を残しておこう。" : "気象条件は通常範囲。") : "気象情報は判定待ちだ。") + (meds.length ? "服薬記録は既にある。" : "服薬した時刻は、その場で記録しておこう。");
         body.textContent = report + (environment ? environment : "");
     }
 

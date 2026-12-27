@@ -74,7 +74,7 @@ function renderMission() {
         const greeting = document.getElementById("deskGreeting");
 
         if (greeting) {
-            greeting.textContent = "任務完了だ。今日はよくやった、レイ。";
+            greeting.textContent = "今日の予定は終わったな。よくやった、レイ。";
         }
     }
 }

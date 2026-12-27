@@ -14,6 +14,7 @@
         modeTabs: Array.from(document.querySelectorAll("[data-planner-mode]")),
         plannerPanel: document.getElementById("plannerPanel"),
         atlasPanel: document.getElementById("atlasPanel"),
+        ledgerPanel: document.getElementById("ledgerPanel"),
         subtitle: document.getElementById("plannerModeSubtitle"),
         overview: document.getElementById("atlasOverviewText"),
         newJourney: document.getElementById("atlasNewJourney"),
@@ -675,7 +676,7 @@
     }
 
     function switchMode(mode, playSound) {
-        const target = mode === "atlas" ? "atlas" : "planner";
+        const target = mode === "atlas" ? "atlas" : (mode === "ledger" && elements.ledgerPanel ? "ledger" : "planner");
         elements.modeTabs.forEach(function (tab) {
             const active = tab.dataset.plannerMode === target;
             tab.classList.toggle("active", active);
@@ -685,10 +686,12 @@
         elements.atlasPanel.classList.toggle("active", target === "atlas");
         elements.plannerPanel.hidden = target !== "planner";
         elements.atlasPanel.hidden = target !== "atlas";
-        elements.subtitle.textContent = target === "atlas" ? "Private travel atlas" : "Mission calendar";
+        if(elements.ledgerPanel){elements.ledgerPanel.classList.toggle("active",target==="ledger");elements.ledgerPanel.hidden=target!=="ledger";}
+        elements.subtitle.textContent = target === "atlas" ? "Private travel atlas" : target === "ledger" ? "Personal resources · monthly ledger" : "Mission calendar";
         localStorage.setItem(MODE_KEY, target);
         if (playSound) window.MeridianSounds?.play("navigation");
         if (target === "atlas") window.requestAnimationFrame(function () { renderJourneys(); renderMap(); });
+        window.dispatchEvent(new CustomEvent("meridianPlannerModeChanged",{detail:{mode:target}}));
     }
 
     elements.modeTabs.forEach(function (tab) {
@@ -831,5 +834,5 @@
     };
 
     renderJourneys();
-    switchMode(localStorage.getItem(MODE_KEY) === "atlas" ? "atlas" : "planner", false);
+    switchMode(localStorage.getItem(MODE_KEY), false);
 })();

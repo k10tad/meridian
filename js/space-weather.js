@@ -70,7 +70,7 @@
         if (Number.isFinite(data.current) && data.current >= 5) return {
             status: "STORM",
             key: "storm",
-            message: "地磁気活動が高い。観測条件とは別件だが、今夜の空は少し騒がしい。"
+            message: "地磁気活動が高いな。観測条件とは別だが、今夜の空は少し騒がしい。"
         };
         if (Number.isFinite(data.forecastMax) && data.forecastMax >= 5) return {
             status: "WATCH",
@@ -81,7 +81,7 @@
         if (data.current <= 2) return {
             status: "CALM",
             key: "calm",
-            message: "地磁気は静穏だ。少なくとも宇宙天気は騒ぎを起こしていない。"
+            message: "地磁気は静穏だ。宇宙天気は今のところ大人しいな。"
         };
         return {
             status: "ACTIVE",
@@ -105,7 +105,7 @@
     function renderStandby() {
         if (elements.status) { elements.status.textContent = "STANDBY"; elements.status.dataset.status = "standby"; }
         if (elements.kp) elements.kp.textContent = "Kp --";
-        if (elements.message) elements.message.textContent = "地磁気情報は待機中だ。観測判定そのものは続行する。";
+        if (elements.message) elements.message.textContent = "地磁気情報はまだ取得できていない。天体の観測判定は続けられる。";
     }
 
     function fetchJson(url, signal) {
