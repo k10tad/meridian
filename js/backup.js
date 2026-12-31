@@ -279,15 +279,32 @@
     }
 
     function validateStorage(data) {
-        const arrayKeys = new Set(["meridianMedicationLogs","meridianMedicationSettings","meridianHeadacheLogs","meridianTrainingLogs","meridianVestigeRecords","meridianArchiveRedFiles","meridianArchiveTerms","meridianObservationLogs","meridianIntelVaultV1"]);
-        const objectKeys = new Set(["relationship","meridianPlans","meridianCycle","meridianAtlasV1","meridianWeatherHistory","meridianWeather","meridianWeatherLocation","meridianBodyNotes","meridianTrainingSettings","meridianLedgerV1"]);
+        const arrayKeys = new Set(["meridianMedicationLogs","meridianMedicationSettings","meridianHeadacheLogs","meridianTrainingLogs","meridianVestigeRecords","meridianArchiveRedFiles","meridianArchiveTerms","meridianObservationLogs","meridianIntelVaultV1","meridianClinicalEpisodesV1"]);
+        const objectKeys = new Set(["relationship","meridianPlans","meridianCycle","meridianAtlasV1","meridianWeatherHistory","meridianWeatherHistoryV2","meridianWeather","meridianWeatherLocation","meridianBodyNotes","meridianTrainingSettings","meridianLedgerV1","meridianClinicalJournalV1"]);
         for (const [key,value] of Object.entries(data)) {
             if (!isOwned(key)) continue; // older backups included all same-origin apps
             if (typeof value !== "string") throw new Error("保存項目の形式が正しくない。");
             if (arrayKeys.has(key) || objectKeys.has(key) || key.startsWith("meridianHealthLog_") || key.startsWith("meridianMission_")) {
                 let parsed; try { parsed=JSON.parse(value); } catch (_) { throw new Error("保存データが破損している: "+key); }
                 if(arrayKeys.has(key) ? !Array.isArray(parsed) : !parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("保存データの形式が正しくない: "+key);
-                if(key==="meridianLedgerV1"&&(!parsed.budgets||typeof parsed.budgets!=="object"||Array.isArray(parsed.budgets)||!Array.isArray(parsed.entries)))throw new Error("予算台帳の形式が正しくない。");
+                if(key==="meridianClinicalEpisodesV1"&&(!window.MeridianClinicalReview?.validEpisodes(parsed)))throw new Error("発作の記録形式が正しくない。");
+                if(key==="meridianPlans"){const seen=new Set();for(const [date,items] of Object.entries(parsed)){if(!Array.isArray(items))continue;for(const item of items){if(item?.category!=="visit")continue;if(!window.MeridianClinicalReview?.validDay(date)||typeof item.visitId!=="string"||!item.visitId||seen.has(item.visitId)||!window.MeridianClinicalReview.DEPARTMENTS.includes(item.department)||typeof item.title!=="string"||typeof item.done!=="boolean")throw new Error("通院予定の保存形式が正しくない。");seen.add(item.visitId);}}}
+                if(key==="meridianClinicalJournalV1"&&(!window.MeridianClinicalJournal?.validData(parsed)))throw new Error("カルテ・経過記録の保存形式が正しくない。");
+                if(key==="meridianLedgerV1"){
+                    const money=(n,min)=>Number.isSafeInteger(n)&&n>=min&&n<=999999999;
+                    const validDay=s=>{
+                        if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
+                        const [y,m,d]=s.split("-").map(Number),date=new Date(y,m-1,d,12);
+                        return date.getFullYear()===y&&date.getMonth()===m-1&&date.getDate()===d;
+                    };
+                    if(!parsed.budgets||typeof parsed.budgets!=="object"||Array.isArray(parsed.budgets)||!Array.isArray(parsed.entries))throw new Error("予算台帳の形式が正しくない。");
+                    if(Object.entries(parsed.budgets).some(([k,v])=>!/^\d{4}-(0[1-9]|1[0-2])$/.test(k)||!money(v,0)))throw new Error("予算台帳の月・金額が正しくない。");
+                    const ids=new Set();
+                    for(const e of parsed.entries){
+                        if(!e||typeof e.id!=="string"||!e.id||ids.has(e.id)||!validDay(e.date)||typeof e.title!=="string"||!e.title.trim()||!money(e.amount,1))throw new Error("予算台帳の支出記録が正しくない。");
+                        ids.add(e.id);
+                    }
+                }
                 if(key==="meridianIntelVaultV1"&&parsed.some(v=>!v||typeof v.id!=="string"||typeof v.title!=="string"||typeof v.category!=="string"||!["unread","researching","read"].includes(v.status)||typeof v.date!=="string"||typeof v.url!=="string"||typeof v.memo!=="string"))throw new Error("情報保管庫の形式が正しくない。");
             }
         }
@@ -339,6 +356,9 @@
         if (!db?.writeAssets) throw new Error("画像の保管庫を開けない。現在のデータは変更しない。");
         validateStorage(storageData);
         const snapshot=await snapshotFor(changes);
+        if(keepSnapshot){for(const key of ["meridianClinicalJournalV1","meridianClinicalEpisodesV1"]){
+            if(!Object.prototype.hasOwnProperty.call(storageData,key)&&Object.prototype.hasOwnProperty.call(snapshot.localStorage,key))storageData={...storageData,[key]:snapshot.localStorage[key]};
+        }validateStorage(storageData);}
         if(keepSnapshot) {
             // Store recovery in IndexedDB, not a large duplicate in localStorage.
             await db.putAsset(snapshot);
@@ -452,7 +472,7 @@
             "このバックアップを復元します。\n\n" +
             "保存日時: " + exportedAt + "\n" +
             "データ件数: " + payload.itemCount + "\n\n" +
-            "現在のデータは復元前スナップショットとして端末内に退避されます。続行しますか？"
+            (["meridianClinicalJournalV1","meridianClinicalEpisodesV1"].every(key=>Object.prototype.hasOwnProperty.call(payload.localStorage,key))?"":"旧バックアップにカルテ・経過・発作記録が含まれない場合は、該当する現在の記録を保持します。\n\n")+"現在のデータは復元前スナップショットとして端末内に退避されます。続行しますか？"
         );
     }
 

@@ -40,7 +40,8 @@
     }
 
     function summary() {
-        const weather = read("meridianWeatherHistory", {});
+        let weather = {};
+        try { weather = window.MeridianWeather?.getLocationHistory?.() || {}; } catch (_) {}
         const training = read("meridianTrainingLogs", []);
         const meds = read("meridianMedicationLogs", []);
         const headacheLogs = read("meridianHeadacheLogs", []);
@@ -128,7 +129,7 @@
                 "<div><strong>" + state.training + "</strong><span>Training</span></div>" +
             "</div>" +
             "<p>" + state.correlation + "</p>" +
-            "<small>気象 " + state.weatherDays + "日 · 服薬 " + state.medications + "件 · 生理 " + state.period + "日 · PMS " + state.pms + "日</small>";
+            "<small>現在の観測地点の気象 " + state.weatherDays + "日 · 服薬 " + state.medications + "件 · 生理 " + state.period + "日 · PMS " + state.pms + "日</small>";
     }
 
     function renderReport() {

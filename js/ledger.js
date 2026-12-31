@@ -22,9 +22,10 @@
   function save(data){try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){status("保存できなかった。現在の記録は変更していない。");return false}}
   function status(t){el("ledgerStatus").textContent=t||""}
   let view=new Date();view.setDate(1);view.setHours(12,0,0,0);
-  let selected=currentDay(), filterDay=false, editing=null;
+  let selected=currentDay(), filterDay=false, editing=null, budgetMonth=null;
   function setView(day, sync=true){
     const d=parseDay(day); if(!d)return;
+    if(monthKey(d)!==monthKey(view)){closeBudget();closeEntry();}
     view=new Date(d.getFullYear(),d.getMonth(),1,12);selected=day;
     if(sync) window.MeridianPlanner?.setSelectedDate?.(d);
     render();
@@ -69,7 +70,7 @@
     }
     el("ledgerTableTotal").textContent=yen(sum(shown));el("ledgerEmpty").hidden=shown.length>0;
   }
-  function closeBudget(){el("ledgerBudgetForm").hidden=true}
+  function closeBudget(){el("ledgerBudgetForm").hidden=true;budgetMonth=null}
   function closeEntry(){el("ledgerEditor").hidden=true;editing=null;el("ledgerEntryError").textContent=""}
   function openEntry(entry){
     editing=entry?.id||null;el("ledgerEditorTitle").textContent=editing?"Edit Entry":"New Entry";el("ledgerEntryDate").max=currentDay();el("ledgerEntryDate").value=entry?.date||selected;el("ledgerEntryTitle").value=entry?.title||"";el("ledgerEntryAmount").value=entry?.amount||"";el("ledgerEntryError").textContent="";el("ledgerEditor").hidden=false;el("ledgerEditor").scrollIntoView({block:"nearest",behavior:"smooth"});
@@ -82,10 +83,10 @@
   el("ledgerPrevMonth").addEventListener("click",()=>changeMonth(-1));el("ledgerNextMonth").addEventListener("click",()=>changeMonth(1));
   el("ledgerToday").addEventListener("click",()=>{filterDay=false;setView(currentDay());closeEntry();closeBudget()});
   el("ledgerFilterDay").addEventListener("click",()=>{filterDay=!filterDay;render()});
-  el("ledgerBudgetEdit").addEventListener("click",()=>{try{const data=read();el("ledgerBudgetInput").value=data.budgets[monthKey(view)]??"";el("ledgerBudgetForm").hidden=false;el("ledgerBudgetInput").focus()}catch(e){status(e.message)}});
+  el("ledgerBudgetEdit").addEventListener("click",()=>{try{const data=read();budgetMonth=monthKey(view);el("ledgerBudgetInput").value=data.budgets[budgetMonth]??"";el("ledgerBudgetForm").hidden=false;el("ledgerBudgetInput").focus()}catch(e){status(e.message)}});
   el("ledgerBudgetCancel").addEventListener("click",closeBudget);
-  el("ledgerBudgetClear").addEventListener("click",()=>{try{const data=read();delete data.budgets[monthKey(view)];if(save(data)){closeBudget();status("この月の予算設定を外した。");render()}}catch(e){status(e.message)}});
-  el("ledgerBudgetForm").addEventListener("submit",e=>{e.preventDefault();const raw=el("ledgerBudgetInput").value,n=Number(raw);if(raw===""||!validMoney(n,true)){status("予算は0以上の整数で入力してくれ。");return}try{const data=read();data.budgets[monthKey(view)]=n;if(save(data)){closeBudget();status("この月の予算は控えておいたぞ。");render();window.MeridianSounds?.play("record")}}catch(e){status(e.message)}});
+  el("ledgerBudgetClear").addEventListener("click",()=>{try{if(!budgetMonth||budgetMonth!==monthKey(view))return;const data=read();delete data.budgets[budgetMonth];if(save(data)){closeBudget();status("この月の予算設定を外した。");render()}}catch(e){status(e.message)}});
+  el("ledgerBudgetForm").addEventListener("submit",e=>{e.preventDefault();const raw=el("ledgerBudgetInput").value,n=Number(raw);if(raw===""||!validMoney(n,true)){status("予算は0以上の整数で入力してくれ。");return}try{if(!budgetMonth||budgetMonth!==monthKey(view)){closeBudget();return}const data=read();data.budgets[budgetMonth]=n;if(save(data)){closeBudget();status("この月の予算は控えておいたぞ。");render();window.MeridianSounds?.play("record")}}catch(e){status(e.message)}});
   el("ledgerAdd").addEventListener("click",()=>{if(selected<=currentDay())openEntry()});el("ledgerEditorCancel").addEventListener("click",closeEntry);
   el("ledgerEntryForm").addEventListener("submit",e=>{
     e.preventDefault();const date=el("ledgerEntryDate").value,title=el("ledgerEntryTitle").value.trim(),raw=el("ledgerEntryAmount").value,n=Number(raw);
@@ -95,7 +96,7 @@
       if(save(data)){closeEntry();filterDay=false;setView(date);status("記録した。帳尻はここで確認できる。");window.MeridianSounds?.play("record")}else el("ledgerEntryError").textContent="保存に失敗した。"
     }catch(err){el("ledgerEntryError").textContent=err.message}
   });
-  window.addEventListener("meridianPlannerModeChanged",event=>{if(event.detail?.mode==="ledger"){const prior=window.MeridianPlanner?.getSelectedDate?.(),month=window.MeridianPlanner?.getViewMonth?.();if(prior instanceof Date&&!Number.isNaN(prior.getTime()))setView(dateKey(month instanceof Date&&monthKey(month)!==monthKey(prior)?month:prior),false);else render()}});
+  window.addEventListener("meridianPlannerModeChanged",event=>{if(event.detail?.mode!=="ledger"){closeEntry();closeBudget();return}if(event.detail?.mode==="ledger"){const prior=window.MeridianPlanner?.getSelectedDate?.(),month=window.MeridianPlanner?.getViewMonth?.();if(prior instanceof Date&&!Number.isNaN(prior.getTime()))setView(dateKey(month instanceof Date&&monthKey(month)!==monthKey(prior)?month:prior),false);else render()}});
   window.addEventListener("storage",event=>{if(!event.key||event.key===KEY)render()});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
   window.MeridianLedger={render,getData:read};

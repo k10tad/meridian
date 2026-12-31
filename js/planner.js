@@ -275,11 +275,16 @@ function renderCalendar() {
         if (key === todayKey) dayCell.classList.add("today");
         if (key === selectedKey) dayCell.classList.add("selected-day");
         if (dayPlans.length > 0) dayCell.classList.add("has-event");
+        const hasVisit=dayPlans.some(p=>p?.category==="visit");
+        const hasNormal=dayPlans.some(p=>p?.category!=="visit");
+        if(hasVisit)dayCell.classList.add("has-visit");
+        if(hasNormal)dayCell.classList.add("has-normal-plan");
+        if(dayPlans.length)dayCell.setAttribute("aria-label",day+"日"+(hasNormal?"、通常の予定":"")+(hasVisit?"、通院予定":""));
         if (holiday) {
             const holidayName = holiday.localName || holiday.name || "祝日";
             dayCell.classList.add("public-holiday");
             dayCell.title = holidayName;
-            dayCell.setAttribute("aria-label", day + "日 " + holidayName);
+            dayCell.setAttribute("aria-label", (dayCell.getAttribute("aria-label")||day+"日") + "、" + holidayName);
             const holidayLabel = document.createElement("span");
             holidayLabel.className = "calendar-holiday-name";
             holidayLabel.textContent = holidayName;
@@ -378,11 +383,13 @@ function renderPlannerBrief() {
 
     items.forEach(function (item, index) {
         html +=
-            "<div class='plan-item " + (item.done ? "done" : "") + "'>" +
+            "<div class='plan-item " + (item.done ? "done" : "") + (item.category==="visit"?" visit-plan":"") + "'>" +
                 "<button type='button' class='plan-check' data-index='" + index + "'>" +
                     (item.done ? "☑" : "☐") +
                 "</button>" +
-                "<span class='plan-title'>" + item.title + "</span>" +
+                "<span class='plan-title'>" + escapePlannerText(item.category==="visit"?"【通院・"+item.department+"】 "+item.title:item.title) + "</span>" +
+                (item.category==="visit"?"<button type='button' class='plan-report' data-index='"+index+"'>受診まとめ</button>":"") +
+                "<button type='button' class='plan-edit' data-index='" + index + "' aria-label='予定を編集'>編集</button>" +
                 "<button type='button' class='plan-delete' data-index='" + index + "'>×</button>" +
             "</div>";
     });
@@ -428,6 +435,13 @@ function renderPlannerBrief() {
         });
     });
 
+    document.querySelectorAll(".plan-edit").forEach(function (button) {
+        button.addEventListener("click", function () { editPlan(Number(button.dataset.index)); });
+    });
+
+    document.querySelectorAll(".plan-report").forEach(function(button){
+        button.addEventListener("click",function(){const visit=items[Number(button.dataset.index)];if(visit?.visitId)window.MeridianClinicalSummary?.openVisit?.(visit.visitId);});
+    });
     document.querySelectorAll(".plan-delete").forEach(function (button) {
         button.addEventListener("click", function () {
             deletePlan(Number(button.dataset.index));
@@ -436,29 +450,7 @@ function renderPlannerBrief() {
 }
 
 function addPlan() {
-    const title = prompt("予定を入力");
-
-    if (!title || !title.trim()) return;
-
-    const key = getDateKey(selectedDate);
-    const plans = getPlans();
-
-    if (!plans[key]) plans[key] = [];
-
-    plans[key] = normalizeOldPlans(plans, key);
-
-    plans[key].push({
-        title: title.trim(),
-        done: false,
-        createdAt: Date.now()
-    });
-
-    savePlans(plans);
-    window.MeridianSounds?.play("record");
-
-    if (typeof addTrust === "function") addTrust(1, "plan:add:" + key + ":" + title.trim());
-
-    renderPlanner();
+    openVisitEditor(getDateKey(selectedDate));
 }
 
 function togglePlanDone(index) {
@@ -469,9 +461,11 @@ function togglePlanDone(index) {
 
     if (!plans[key][index]) return;
 
+    if(plans[key][index].category==="visit"&&key>getDateKey(new Date())&&!plans[key][index].done){alert("未来の通院を完了にはできない。");return;}
     plans[key][index].done = !plans[key][index].done;
 
     savePlans(plans);
+    window.dispatchEvent(new Event("meridianPlannerUpdated"));
 
     if (
         plans[key].length > 0 &&
@@ -484,6 +478,20 @@ function togglePlanDone(index) {
     renderPlanner();
 }
 
+function editPlan(index) {
+    const key = getDateKey(selectedDate), plans = getPlans();
+    plans[key] = normalizeOldPlans(plans,key);
+    const old=plans[key][index];
+    if(!old)return;
+    if(old.category==="visit"){openVisitEditor(key,old);return;}
+    const title=prompt("予定を編集",old.title);
+    if(title===null||!title.trim()||title.trim()===old.title)return;
+    plans[key][index]={...old,title:title.trim()};
+    savePlans(plans);
+    window.dispatchEvent(new Event("meridianPlannerUpdated"));
+    renderPlanner();
+}
+
 function deletePlan(index) {
     const key = getDateKey(selectedDate);
     const plans = getPlans();
@@ -492,6 +500,7 @@ function deletePlan(index) {
 
     if (!plans[key][index]) return;
 
+    if(!confirm("予定「"+plans[key][index].title+"」を削除する？")) return;
     plans[key].splice(index, 1);
 
     if (plans[key].length === 0) {
@@ -499,9 +508,63 @@ function deletePlan(index) {
     }
 
     savePlans(plans);
+    window.dispatchEvent(new Event("meridianPlannerUpdated"));
     renderPlanner();
 }
 
+let editingVisit=null;
+const plannerVisitDialog=document.getElementById("plannerVisitDialog");
+const plannerVisitEditor=document.getElementById("plannerVisitEditor");
+const planField=id=>document.getElementById(id);
+function updatePlanCategory(){
+    const visit=planField("plannerPlanCategory").value==="visit";
+    planField("plannerDepartmentField").hidden=!visit;
+    planField("plannerVisitDepartment").disabled=!visit;
+    planField("plannerVisitHint").hidden=!visit;
+    planField("plannerPlanTitleLabel").textContent=visit?"予定名（任意）":"予定名";
+    const title=planField("plannerVisitTitle");title.required=!visit;title.placeholder=visit?"通院":"予定を入力";
+    if(visit)title.maxLength=100;else title.removeAttribute("maxlength");
+}
+function openVisitEditor(key,old=null){
+    if(!plannerVisitDialog||!plannerVisitEditor)return;
+    editingVisit=old?{key,id:old.visitId}:null;
+    planField("plannerPlanHeading").textContent=old?"通院予定を編集":"予定を追加";
+    planField("plannerVisitDate").value=key;
+    planField("plannerPlanCategory").value=old?"visit":"normal";
+    planField("plannerPlanCategory").disabled=!!old;
+    planField("plannerVisitDepartment").value=old?.department||"頭痛";
+    planField("plannerVisitTitle").value=old?.title||"";
+    planField("plannerVisitStatus").textContent="";
+    updatePlanCategory();
+    if(!plannerVisitDialog.open)plannerVisitDialog.showModal();
+}
+planField("plannerPlanCategory")?.addEventListener("change",updatePlanCategory);
+planField("plannerVisitCancel")?.addEventListener("click",()=>plannerVisitDialog.close());
+plannerVisitDialog?.addEventListener("close",()=>{editingVisit=null;});
+plannerVisitEditor?.addEventListener("submit",function(ev){
+    ev.preventDefault();const status=planField("plannerVisitStatus");
+    try{
+        const api=window.MeridianClinicalReview,date=planField("plannerVisitDate").value,department=planField("plannerVisitDepartment").value;
+        const visit=!!editingVisit||planField("plannerPlanCategory").value==="visit";
+        if(!api?.validDay(date)||visit&&!api.DEPARTMENTS.includes(department))throw Error("日付と区分を確認してくれ。");
+        const title=planField("plannerVisitTitle").value.trim()||(visit?"通院":"");
+        if(!title)throw Error("予定名を入力してくれ。");
+        if(visit&&title.length>100)throw Error("予定名を短くしてくれ。");
+        const plans=getPlans();let old=null;
+        if(editingVisit){
+            const items=normalizeOldPlans(plans,editingVisit.key),i=items.findIndex(x=>x.category==="visit"&&x.visitId===editingVisit.id);
+            if(i<0)throw Error("編集対象の通院が見つからない。");
+            old=items[i];items.splice(i,1);if(items.length)plans[editingVisit.key]=items;else delete plans[editingVisit.key];
+        }
+        plans[date]=normalizeOldPlans(plans,date);
+        const item=visit?{...old,title,category:"visit",department,visitId:old?.visitId||api.id(),done:old?.done===true&&date<=getDateKey(new Date()),createdAt:old?.createdAt||Date.now()}:{title,done:false,createdAt:Date.now()};
+        plans[date].push(item);
+        savePlans(plans);window.dispatchEvent(new Event("meridianPlannerUpdated"));
+        if(!old){window.MeridianSounds?.play("record");if(typeof addTrust==="function")addTrust(1,"plan:add:"+date+":"+title);}
+        editingVisit=null;plannerVisitDialog.close();
+        selectedDate=parseDateKey(date);plannerDate=new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1,12);renderPlanner();
+    }catch(err){status.textContent=err.message||"予定を保存できなかった。";}
+});
 function addCycleStart() {
     const key = getDateKey(selectedDate);
     if (key > getDateKey(new Date())) { alert("未来の日付は記録できない。"); return; }
@@ -575,6 +638,7 @@ function deleteCycleRecord(index) {
     const cycle = getCycleData();
     const records = getSortedCycleRecords();
 
+    if (!records[index] || !confirm("この周期記録を削除する？")) return;
     records.splice(index, 1);
 
     cycle.records = records;
@@ -667,17 +731,23 @@ function renderPlanner() {
     renderCycleInfo();
 }
 
+function changePlannerMonth(delta) {
+    const desiredDay=selectedDate.getDate();
+    const target=new Date(plannerDate.getFullYear(),plannerDate.getMonth()+delta,1,12);
+    const maxDay=new Date(target.getFullYear(),target.getMonth()+1,0,12).getDate();
+    plannerDate=target;
+    selectedDate=new Date(target.getFullYear(),target.getMonth(),Math.min(desiredDay,maxDay),12);
+    renderPlanner();
+}
 if (prevMonthButton) {
     prevMonthButton.addEventListener("click", function () {
-        plannerDate.setDate(1); plannerDate.setMonth(plannerDate.getMonth() - 1);
-        renderPlanner();
+        changePlannerMonth(-1);
     });
 }
 
 if (nextMonthButton) {
     nextMonthButton.addEventListener("click", function () {
-        plannerDate.setDate(1); plannerDate.setMonth(plannerDate.getMonth() + 1);
-        renderPlanner();
+        changePlannerMonth(1);
     });
 }
 

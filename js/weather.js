@@ -208,16 +208,48 @@
         return values;
     }
 
+    // V2 is indexed by both date AND location; V1 remains unchanged for old backups and migration.
+    const HISTORY_KEY = "meridianWeatherHistoryV2";
+    function checkedHistory(raw) {
+        if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error("気象履歴の形式が正しくない。");
+        return raw;
+    }
+    function readCombinedHistory() {
+        const result=Object.create(null);
+        const legacy=checkedHistory(JSON.parse(localStorage.getItem("meridianWeatherHistory")||"{}"));
+        for(const [date,entry] of Object.entries(legacy)){
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!entry||typeof entry!=="object"||Array.isArray(entry))continue;
+            const key=typeof entry.locationKey==="string"&&entry.locationKey ? entry.locationKey : "legacy-unknown";
+            result[date]=Object.create(null);result[date][key]=entry;
+        }
+        const modern=checkedHistory(JSON.parse(localStorage.getItem(HISTORY_KEY)||"{}"));
+        for(const [date,locations] of Object.entries(modern)){
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!locations||typeof locations!=="object"||Array.isArray(locations))continue;
+            result[date]=Object.assign(result[date]||Object.create(null),locations);
+        }
+        return result;
+    }
+    function historyForLocation(key) {
+        const selected=key||getLocationKey(currentLocation), result={};
+        for(const [date,locations] of Object.entries(readCombinedHistory())){
+            if(Object.hasOwn(locations,selected))result[date]=locations[selected];
+        }
+        return result;
+    }
+    function mergeWeatherHistory(key, updates) {
+        const history=readCombinedHistory();
+        for(const [date,item] of Object.entries(updates)){
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!item||typeof item!=="object")continue;
+            const locations=history[date]||(history[date]=Object.create(null));
+            locations[key]=Object.assign({},locations[key]||{},item,{locationKey:key});
+        }
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+        return historyForLocation(key);
+    }
     function saveDailyWeatherSnapshot(values, weatherInfo, savedAt) {
-        const key = "meridianWeatherHistory";
-        let history = {};
-        try { history = JSON.parse(localStorage.getItem(key)) || {}; } catch (_) {}
         const date = new Date(savedAt || Date.now());
         const dateKey = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
-        history[dateKey] = { locationKey: getLocationKey(currentLocation), pressure: values.pressure, humidity: values.humidity, temp: values.temp, code: values.code, text: weatherInfo.text, savedAt: Number(savedAt) || Date.now() };
-        const keys = Object.keys(history).sort().slice(-30);
-        const trimmed = {}; keys.forEach(function (item) { trimmed[item] = history[item]; });
-        localStorage.setItem(key, JSON.stringify(trimmed));
+        mergeWeatherHistory(getLocationKey(currentLocation),{[dateKey]:{ pressure: values.pressure, humidity: values.humidity, temp: values.temp, code: values.code, text: weatherInfo.text, savedAt: Number(savedAt) || Date.now() }});
     }
 
     function renderWeather(current, savedAt, forecast, stale = false) {
@@ -449,7 +481,9 @@
         fetch: fetchWeather,
         getLocation: function () { return { ...currentLocation }; },
         resolveLocation: resolveLocation,
-        clearCache: clearWeatherCache
+        clearCache: clearWeatherCache,
+        getLocationHistory: historyForLocation,
+        mergeHistory: mergeWeatherHistory
     };
 
     fetchWeather(false);

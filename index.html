@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="css/pressure-horizon.css?v=3.6.1">
     <link rel="stylesheet" href="css/intel-vault.css?v=3.6.0">
     <link rel="stylesheet" href="css/ledger.css?v=3.6.0">
+    <link rel="stylesheet" href="css/clinical-summary.css?v=3.9.4">
 </head>
 
 <body>
@@ -295,8 +296,9 @@
             <div id="plannerHoliday" class="planner-holiday" hidden></div>
         </div>
 
-        <button id="addPlanButton" class="planner-add-btn">＋</button>
+        <button id="addPlanButton" type="button" class="planner-add-btn" aria-label="予定を追加">＋</button>
     </div>
+
 
     <div class="card planner-card">
         <div class="planner-month-row">
@@ -310,7 +312,7 @@
             <span>Thu</span><span>Fri</span><span>Sat</span>
         </div>
 
-        <div id="calendarGrid" class="calendar-grid"></div>
+        <div id="calendarGrid" class="calendar-grid"></div><div class="planner-event-legend" aria-label="予定のマーク"><span>通常の予定</span><span>通院</span></div>
     </div>
 
     <div class="card cycle-card">
@@ -556,6 +558,14 @@
         </div>
     </div>
 
+    <section class="card" id="meridianEpisodeCard">
+<div class="meta-label">EPISODE TRACKER</div><h2>発作の開始・終了</h2>
+<p class="episode-hint">本人の記録として開始と終了の時刻だけを残す。測定・服薬は今まで通り記録してくれ。</p>
+<div class="episode-buttons"><button type="button" data-episode-type="頭痛" aria-pressed="false">頭痛：開始</button><button type="button" data-episode-type="動悸・不整脈" aria-pressed="false">動悸・不整脈：開始</button></div>
+<p id="episodeActive" class="episode-hint"></p><button type="button" id="episodeAddPast">過去の発作を追加</button>
+<form id="episodeEditor" hidden><div class="episode-fields"><label>区分<select id="episodeEditType"><option>頭痛</option><option>動悸・不整脈</option></select></label><label>開始<input id="episodeEditStart" type="datetime-local" required></label><label>終了（未入力なら継続中）<input id="episodeEditEnd" type="datetime-local"></label></div><div class="episode-actions"><button type="submit">保存</button><button id="episodeCancel" type="button">閉じる</button></div></form>
+<details id="episodeHistory"><summary id="episodeHistoryLabel">発作の履歴（0件）</summary><div id="episodeHistoryList"></div><button id="episodeMore" type="button" hidden>さらに表示</button></details><p id="episodeStatus" role="status" aria-live="polite"></p>
+    </section>
     <section class="health-card medication-card">
     <div class="health-card-header">
         <h3>Medication Log</h3>
@@ -631,6 +641,61 @@
         <button id="saveHeadacheLog" class="archive-save-btn headache-save" type="button">Record Headache</button>
         <div id="headacheCommander" class="medication-commander-message">痛みがあった時だけでいい。記録のために休む時間を削るな。</div>
     </section>
+    <details id="clinicalJournal" class="card clinical-journal">
+<summary><span><span class="meta-label">CLINICAL JOURNAL</span><h2>カルテ・経過記録</h2></span></summary>
+<p class="journal-hint">普段のワンタップ記録はそのまま使える。変化があった時だけ、経過を追加すればいい。</p>
+<nav class="journal-tabs" aria-label="カルテ"><button type="button" aria-pressed="true" data-journal-tab="record">記録</button><button type="button" aria-pressed="false" data-journal-tab="course">経過</button><button type="button" aria-pressed="false" data-journal-tab="report">受診まとめ</button></nav>
+<div data-journal-view="record">
+<details id="journalProfile" class="journal-profile"><summary>登録情報（既往歴・常用薬）</summary><p class="journal-hint">本人が登録した情報のみ。症状ログから診断名を追加することはない。</p>
+<label>既往歴・持病（1行に1項目）<textarea id="journalHistory" rows="3" placeholder="任意"></textarea></label>
+<label>常用薬・定期薬（1行に1項目）<textarea id="journalMedication" rows="3" placeholder="任意"></textarea></label><button type="button" id="journalProfileSave" class="journal-primary">登録情報を保存</button></details>
+<form id="journalForm">
+<div class="journal-date-row"><div class="journal-date-head"><label for="journalAt">記録日時</label><button type="button" id="journalNow">現在時刻</button></div><div class="journal-date-input" id="journalAtShell"><span id="journalAtDisplay" aria-hidden="true" hidden></span><input type="datetime-local" id="journalAt" required></div></div>
+<div class="journal-grid"><label>いまの調子<select id="journalLevel"><option>未選択</option><option>落ち着いている</option><option>少し気になる</option><option>つらい</option></select></label><label>前回からの変化<select id="journalTrend"><option>未選択</option><option>変化なし</option><option>改善</option><option>悪化</option><option>新たな症状</option></select></label></div>
+<p class="journal-label">症状・気分（タップで選択）</p><div class="journal-chips"><button type="button" data-journal-symptom="頭痛" aria-pressed="false">頭痛</button><button type="button" data-journal-symptom="めまい" aria-pressed="false">めまい</button><button type="button" data-journal-symptom="動悸" aria-pressed="false">動悸</button><button type="button" data-journal-symptom="吐き気" aria-pressed="false">吐き気</button><button type="button" data-journal-symptom="息苦しさ" aria-pressed="false">息苦しさ</button><button type="button" data-journal-symptom="倦怠感" aria-pressed="false">倦怠感</button><button type="button" data-journal-symptom="腹痛" aria-pressed="false">腹痛</button><button type="button" data-journal-symptom="生理痛" aria-pressed="false">生理痛</button><button type="button" data-journal-symptom="不正出血" aria-pressed="false">不正出血</button><button type="button" data-journal-symptom="PMS" aria-pressed="false">PMS</button><button type="button" data-journal-symptom="発熱" aria-pressed="false">発熱</button><button type="button" data-journal-symptom="咳" aria-pressed="false">咳</button><button type="button" data-journal-symptom="不眠" aria-pressed="false">不眠</button><button type="button" data-journal-symptom="不安" aria-pressed="false">不安</button><button type="button" data-journal-symptom="その他" aria-pressed="false">その他</button></div>
+<label class="journal-check"><input type="checkbox" id="journalHasPain">疼痛レベルも記録する</label>
+<div id="journalPainWrap" hidden><div class="journal-scale"><span>疼痛 (NRS)</span><strong><span id="journalPainValue">5</span>/10</strong></div><input id="journalPain" type="range" min="0" max="10" step="1" value="5" aria-label="疼痛レベル"></div>
+<p class="journal-label">測定値（全て任意）</p><div class="journal-grid">
+<label>体温（℃）<input id="journalTemp" type="number" inputmode="decimal" step="0.1" min="25" max="45" placeholder="--"></label>
+<label>脈拍（回/分）<input id="journalPulse" type="number" inputmode="numeric" step="1" min="20" max="300" placeholder="--"></label>
+<label>収縮期血圧（mmHg）<input id="journalSBP" type="number" inputmode="numeric" step="1" min="30" max="300" placeholder="--"></label>
+<label>拡張期血圧（mmHg）<input id="journalDBP" type="number" inputmode="numeric" step="1" min="20" max="220" placeholder="--"></label></div>
+<label class="journal-check"><input type="checkbox" id="journalResting">この測定を平常時の記録として扱う</label>
+<label>本人メモ（任意）<textarea id="journalMemo" rows="2" maxlength="500" placeholder="文章は書かなくてもいい。"></textarea></label>
+<div class="journal-actions"><button type="submit" id="journalSave" class="journal-primary">経過を追加</button><button type="button" id="journalCancel" hidden>編集を中止</button></div></form>
+</div>
+<div data-journal-view="course" hidden>
+<section class="journal-baseline"><div class="meta-label">PERSONAL BASELINE</div><h3>自分の記録から見る中央値</h3><p class="journal-hint">測定項目ごとに、直近30測定日の有効値を日別中央値にして集計。5日以上の記録が揃った場合のみ表示。全測定と平常時の測定を分ける。医学的な正常値ではない。</p><p id="journalBaseline"></p></section>
+<div class="journal-row"><span id="journalCount"></span></div>
+<div id="journalTimeline"></div><details id="journalPast" class="journal-past" hidden><summary id="journalPastLabel">過去の記録（0件）</summary><div id="journalPastList"></div><button type="button" id="journalPastMore" hidden>さらに表示</button></details></div>
+<div data-journal-view="report" hidden>    <details id="meridianClinicalSummary" class="card clinical-summary-card" open>
+        <summary><span><span class="meta-label">CLINICAL SUMMARY</span><h2>簡易カルテ</h2></span></summary>
+        <p>ワンタップの体調記録、頭痛の強度、服薬履歴から、日付ごとの経過記録を文章で作る。新たに書く必要はない。診断や症状の推定はせず、端末内で作成する。</p>
+        <div class="clinical-tools" role="group" aria-label="簡易カルテの期間">
+            <button type="button" class="clinical-btn" data-clinical-range="7" aria-pressed="true">7日間</button>
+            <button type="button" class="clinical-btn" data-clinical-range="30" aria-pressed="false">30日間</button>
+            <button type="button" class="clinical-btn" data-clinical-range="custom" aria-pressed="false">期間指定</button><button type="button" class="clinical-btn" data-clinical-range="month" aria-pressed="false">今月</button><button type="button" class="clinical-btn" data-clinical-range="last-month" aria-pressed="false">先月</button><button type="button" class="clinical-btn" data-clinical-range="visit" aria-pressed="false">受診日</button>
+        </div>
+        <div id="clinicalDates" class="clinical-dates" hidden>
+            <label>開始日<input type="date" id="clinicalFrom" required></label>
+            <label>終了日<input type="date" id="clinicalUntil" required></label>
+        </div>
+        <div id="clinicalVisitFields" hidden>
+            <label>Plannerの通院予定<select id="clinicalVisitSelect"><option value="">通院予定を選択</option></select></label>
+            <label>集計開始日（前回受診日）<input id="clinicalVisitStart" type="date"></label>
+            <p id="clinicalVisitHint"></p><p>前回と今回の受診日を含めて集計する。予約日が未来の場合は今日まで。区分は期間の選択に使い、他の症状を隠さない。</p>
+        </div>
+        <label for="clinicalText">自動生成された記録</label>
+        <textarea id="clinicalText" rows="9" readonly aria-label="自動生成された簡易カルテ"></textarea>
+        <div class="clinical-actions">
+            <button type="button" id="clinicalRefresh" class="clinical-btn">更新</button>
+            <button type="button" id="clinicalCopy" class="clinical-btn clinical-primary">コピー</button>
+            <button type="button" id="clinicalDownload" class="clinical-btn">TXT保存</button>
+        </div>
+        <p id="clinicalStatus" role="status" aria-live="polite"></p>
+        <p>※未記録は症状・服薬がなかったという意味ではない。服薬量や効き目は推定しない。共有する場合は内容を確認してくれ。</p>
+    </details></div>
+<p id="journalStatus" role="status" aria-live="polite"></p></details>
     <div class="card thirty-day-card"><div class="meta-label">30 DAY TRACE</div><h2>Condition Analysis</h2><div id="thirtyDayAnalysis">記録を分析している。</div></div>
 </section>
 
@@ -944,6 +1009,18 @@
 
 </section>
 
+    <dialog id="plannerVisitDialog" aria-labelledby="plannerPlanHeading" class="planner-plan-dialog">
+      <form id="plannerVisitEditor" class="planner-visit-editor">
+        <div class="meta-label">PLANNER</div><h2 id="plannerPlanHeading">予定を追加</h2>
+        <label>日付<input id="plannerVisitDate" type="date" required></label>
+        <label>区分<select id="plannerPlanCategory"><option value="normal">通常の予定</option><option value="visit">通院</option></select></label>
+        <label id="plannerDepartmentField" hidden>診療区分<select id="plannerVisitDepartment" disabled><option>頭痛</option><option>循環器・不整脈</option><option>呼吸器</option><option>その他</option></select></label>
+        <label><span id="plannerPlanTitleLabel">予定名</span><input id="plannerVisitTitle" placeholder="予定を入力" required></label>
+        <p id="plannerVisitHint" class="visit-hint" hidden>受診後は予定のチェックを付けると、次回の受診まとめに使える。</p>
+        <div class="visit-actions"><button type="submit">保存</button><button id="plannerVisitCancel" type="button">閉じる</button></div>
+        <p id="plannerVisitStatus" role="status"></p>
+      </form>
+    </dialog>
     <div id="cycleHistoryModal" class="record-modal" hidden>
         <button class="record-modal-backdrop" type="button" data-close-record-modal="cycle" aria-label="閉じる"></button>
         <section class="record-modal-card" role="dialog" aria-modal="true" aria-labelledby="cycleHistoryTitle"><header><div><div class="meta-label">CYCLE ARCHIVE</div><h2 id="cycleHistoryTitle">All Records</h2></div><button id="closeCycleHistory" class="record-modal-close" type="button">×</button></header><div id="cycleHistoryFullList" class="record-modal-list"></div></section>
@@ -1088,16 +1165,17 @@
 <script src="js/mission.js?v=3.6.1"></script>
 
 <script src="js/cycle-core.js?v=3.5.2-bugfix"></script>
-<script src="js/planner.js?v=3.6.0"></script>
+<script src="js/clinical-review.js?v=3.9.4"></script>
+<script src="js/planner.js?v=3.9.4"></script>
 <script src="js/holidays.js?v=1.0.0"></script>
 <script src="js/medication-knowledge.js?v=3.5.2-bugfix"></script>
 <script src="js/medication-settings.js?v=1.0.0"></script>
 <script src="js/health.js?v=3.6.1"></script>
-<script src="js/headache-log.js?v=1.2.0-collapsible-archive"></script>
+<script src="js/headache-log.js?v=3.7.0"></script>
 <script src="js/cycleInsight.js?v=3.6.1"></script>
-<script src="js/weather.js?v=3.6.1"></script>
+<script src="js/weather.js?v=3.7.0"></script>
 <script src="js/pressure-horizon.js?v=3.6.1"></script>
-<script src="js/weather-history.js?v=3.5.2-bugfix"></script>
+<script src="js/weather-history.js?v=3.7.0"></script>
 <script src="js/air-quality.js?v=3.5.2-bugfix"></script>
 <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
 <script src="js/observatory.js?v=3.6.1"></script>
@@ -1117,13 +1195,14 @@
 
 <script src="js/commander-messages.js?v=3.6.1"></script>
 <script src="js/commander.js?v=3.6.1"></script>
-<script src="js/insights.js?v=3.6.1"></script>
+<script src="js/insights.js?v=3.7.0"></script>
 
 <script src="js/training.js?v=3.5.2-bugfix"></script>
 <script src="js/archive.js?v=3.6.1"></script>
 <script src="js/intel-vault.js?v=3.6.1"></script>
 <script src="js/update.js?v=1.9.1-album-hotfix"></script>
-<script src="js/backup.js?v=3.6.0"></script>
+<script src="js/clinical-journal.js?v=3.9.4"></script>
+<script src="js/backup.js?v=3.9.4"></script>
 
     <!-- Meridian Updater -->
     <div
@@ -1201,11 +1280,12 @@
 
     <script src="js/photo-db.js?v=3.5.2-bugfix"></script>
     <script src="js/atlas.js?v=3.6.0"></script>
-    <script src="js/ledger.js?v=3.6.1"></script>
+    <script src="js/ledger.js?v=3.7.0"></script>
     <script src="js/desk-image.js?v=1.0.1-image-tap"></script>
     <script src="js/vestige-photo.js?v=1.9.1-album-hotfix"></script>
     <script src="js/photo-backup.js"></script>
     <script src="js/photo-restore.js?v=3.5.2-bugfix"></script>
 
+    <script src="js/clinical-summary.js?v=3.9.4"></script>
 </body>
 </html>

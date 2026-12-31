@@ -26,7 +26,7 @@
     }
 
     function write(logs) {
-        localStorage.setItem(KEY, JSON.stringify(logs.slice(-180)));
+        localStorage.setItem(KEY, JSON.stringify(logs));
     }
 
     function esc(input) {
@@ -87,6 +87,7 @@
 
         archiveList.querySelectorAll("[data-headache-delete]").forEach(function (button) {
             button.addEventListener("click", function () {
+                if (!confirm("この頭痛記録を削除する？")) return;
                 write(read().filter(function (item) { return item.id !== button.dataset.headacheDelete; }));
                 renderArchive();
             });

@@ -45,16 +45,17 @@
             buckets[dateKey].temp.push(finite(hourly.temperature_2m && hourly.temperature_2m[index]));
         });
 
-        const history = read(HISTORY_KEY, {});
+        const history = window.MeridianWeather.getLocationHistory(key);
+        const updates = {};
         Object.keys(buckets).forEach(function (dateKey) {
             const pressureValues = buckets[dateKey].pressure.filter(v => Number.isFinite(v) && v > 0);
             const pressureMean = average(pressureValues);
             if (!Number.isFinite(pressureMean)) return;
             const old = history[dateKey] || {};
-            if (old.locationKey && old.locationKey !== key) return;
+
             const humidity = average(buckets[dateKey].humidity);
             const temp = average(buckets[dateKey].temp);
-            history[dateKey] = Object.assign({}, old, {
+            updates[dateKey] = Object.assign({}, old, {
                 locationKey: key, pressure: Math.round(pressureMean),
                 pressureMean: Number(pressureMean.toFixed(1)),
                 pressureMin: Math.round(Math.min.apply(null, pressureValues)),
@@ -67,11 +68,7 @@
             });
         });
 
-        const keys = Object.keys(history).sort().slice(-30);
-        const trimmed = {};
-        keys.forEach(function (key) { trimmed[key] = history[key]; });
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(trimmed));
-        return trimmed;
+        return window.MeridianWeather.mergeHistory(key, updates);
     }
 
     function fetchHistory(force) {
@@ -132,7 +129,7 @@
         return request;
     }
 
-    window.MeridianWeatherHistory = { fetch: fetchHistory, get: function () { return read(HISTORY_KEY, {}); } };
+    window.MeridianWeatherHistory = { fetch: fetchHistory, get: function () { return window.MeridianWeather?.getLocationHistory?.() || {}; } };
     window.addEventListener("meridianWeatherLocationChanged", function () { fetchHistory(true); });
     window.addEventListener("meridianBootCompleted", function () { fetchHistory(false); }, { once: true });
     window.setTimeout(function () { fetchHistory(false); }, 1200);
