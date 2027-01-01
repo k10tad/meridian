@@ -173,6 +173,18 @@
         let selected="7",manualStart="",chosenVisit="";
         const visitFields=$("clinicalVisitFields"),visitSelect=$("clinicalVisitSelect"),visitStart=$("clinicalVisitStart"),visitHint=$("clinicalVisitHint");
         const review=root.MeridianClinicalReview;
+        function attachDateDisplay(input) {
+            if(!input)return ()=>{};
+            const label=$(input.id+"Display"),shell=$(input.id+"Shell");
+            if(!label||!shell)return ()=>{};
+            function sync(){label.textContent=input.value?input.value.replace(/-/g,"/"):"日付を選択";label.hidden=false;shell.setAttribute("data-enhanced","true");}
+            input.addEventListener("input",sync);input.addEventListener("change",sync);
+            input.addEventListener("click",()=>{try{input.showPicker?.();}catch(_){}});
+            sync();return sync;
+        }
+        const syncFrom=attachDateDisplay(from),syncUntil=attachDateDisplay(until),syncVisit=attachDateDisplay(visitStart);
+        function setRangeDates(a,b){from.value=a;until.value=b;syncFrom();syncUntil();}
+
         function updateVisits(){
             if(!visitSelect||!review)return;
             const all=review.visits(root.localStorage).slice().reverse();
@@ -195,15 +207,15 @@
                 updateVisits();
                 const range=review.visitRange(root.localStorage,chosenVisit,manualStart);
                 if(visitStart)visitStart.max=range?.until||today;
-                if(!range){if(visitHint)visitHint.textContent="Plannerに通院を登録して、受診日を選んでくれ。";output.value="";state.textContent="通院予定を選択してください。";copy.disabled=download.disabled=true;return;}
-                if(visitStart)visitStart.value=range.from;
+                if(!range){if(visitStart){visitStart.value="";syncVisit();}if(visitHint)visitHint.textContent="Plannerに通院を登録して、受診日を選んでくれ。";output.value="";state.textContent="通院予定を選択してください。";copy.disabled=download.disabled=true;return;}
+                if(visitStart){visitStart.value=range.from;syncVisit();}
                 if(visitHint)visitHint.textContent=(range.previous?"同区分の前回受診済み日："+range.previous.date:"前回受診済みの予定が未登録。開始日を入力してくれ。")+(range.upcoming?"／今回の予約日："+range.visit.date+"（今日までの記録）":"／今回の受診日："+range.visit.date);
                 if(!range.valid){output.value="";state.textContent="有効な集計開始日を指定してください。";copy.disabled=download.disabled=true;return;}
-                from.value=range.from;until.value=range.until;
+                setRangeDates(range.from,range.until);
                 prefix="通院予定："+range.visit.department+"／"+range.visit.title+" "+range.visit.date+"（"+(range.visit.done?"受診済":range.upcoming?"予約":"未完了")+"）\n"+(range.upcoming?"予約日が未来のため今日までの記録を表示。\n":"")+"前回・今回の受診日を含む日付別集計。\n\n";
             }else if(selected!=="custom"){
                 const range=selected==="month"&&review?review.monthRange(0):selected==="last-month"&&review?review.monthRange(-1):recentRange(Number(selected));
-                from.value=range.from;until.value=range.until;
+                setRangeDates(range.from,range.until);
             }
             try {
                 const result=buildSummary(root.localStorage,from.value,until.value);

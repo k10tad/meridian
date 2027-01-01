@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="css/pressure-horizon.css?v=3.6.1">
     <link rel="stylesheet" href="css/intel-vault.css?v=3.6.0">
     <link rel="stylesheet" href="css/ledger.css?v=3.6.0">
-    <link rel="stylesheet" href="css/clinical-summary.css?v=3.9.4">
+    <link rel="stylesheet" href="css/clinical-summary.css?v=3.9.5">
 </head>
 
 <body>
@@ -34,6 +34,7 @@
 <main id="app" class="app hidden">
 
     <section class="commander-hero">
+        <button id="openSettingsButton" class="meridian-settings-gear" type="button" aria-label="Settingsを開く" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 2h3.6l.6 2.5 2 .9 2.3-1.3 2.5 2.5-1.3 2.3.9 2 2.5.6v3.6l-2.5.6-.9 2 1.3 2.3-2.5 2.5-2.3-1.3-2 .9-.6 2.5h-3.6l-.6-2.5-2-.9-2.3 1.3-2.5-2.5 1.3-2.3-.9-2-2.5-.6v-3.6l2.5-.6.9-2-1.3-2.3 2.5-2.5 2.3 1.3 2-.9z" transform="translate(1 1) scale(.92)"/><circle cx="12" cy="12" r="3.2"/></svg></button>
         <div id="deskHeroImage" class="hero-image">
             <img id="commanderPortrait" src="assets/images/sebas/commander-home.png?v=2.3.2" class="commander" alt="Commander">
         </div>
@@ -646,9 +647,7 @@
 <p class="journal-hint">普段のワンタップ記録はそのまま使える。変化があった時だけ、経過を追加すればいい。</p>
 <nav class="journal-tabs" aria-label="カルテ"><button type="button" aria-pressed="true" data-journal-tab="record">記録</button><button type="button" aria-pressed="false" data-journal-tab="course">経過</button><button type="button" aria-pressed="false" data-journal-tab="report">受診まとめ</button></nav>
 <div data-journal-view="record">
-<details id="journalProfile" class="journal-profile"><summary>登録情報（既往歴・常用薬）</summary><p class="journal-hint">本人が登録した情報のみ。症状ログから診断名を追加することはない。</p>
-<label>既往歴・持病（1行に1項目）<textarea id="journalHistory" rows="3" placeholder="任意"></textarea></label>
-<label>常用薬・定期薬（1行に1項目）<textarea id="journalMedication" rows="3" placeholder="任意"></textarea></label><button type="button" id="journalProfileSave" class="journal-primary">登録情報を保存</button></details>
+
 <form id="journalForm">
 <div class="journal-date-row"><div class="journal-date-head"><label for="journalAt">記録日時</label><button type="button" id="journalNow">現在時刻</button></div><div class="journal-date-input" id="journalAtShell"><span id="journalAtDisplay" aria-hidden="true" hidden></span><input type="datetime-local" id="journalAt" required></div></div>
 <div class="journal-grid"><label>いまの調子<select id="journalLevel"><option>未選択</option><option>落ち着いている</option><option>少し気になる</option><option>つらい</option></select></label><label>前回からの変化<select id="journalTrend"><option>未選択</option><option>変化なし</option><option>改善</option><option>悪化</option><option>新たな症状</option></select></label></div>
@@ -677,12 +676,12 @@
             <button type="button" class="clinical-btn" data-clinical-range="custom" aria-pressed="false">期間指定</button><button type="button" class="clinical-btn" data-clinical-range="month" aria-pressed="false">今月</button><button type="button" class="clinical-btn" data-clinical-range="last-month" aria-pressed="false">先月</button><button type="button" class="clinical-btn" data-clinical-range="visit" aria-pressed="false">受診日</button>
         </div>
         <div id="clinicalDates" class="clinical-dates" hidden>
-            <label>開始日<input type="date" id="clinicalFrom" required></label>
-            <label>終了日<input type="date" id="clinicalUntil" required></label>
+            <label>開始日<span class="clinical-date-shell" id="clinicalFromShell"><span id="clinicalFromDisplay" aria-hidden="true" hidden></span><input type="date" id="clinicalFrom" required></span></label>
+            <label>終了日<span class="clinical-date-shell" id="clinicalUntilShell"><span id="clinicalUntilDisplay" aria-hidden="true" hidden></span><input type="date" id="clinicalUntil" required></span></label>
         </div>
         <div id="clinicalVisitFields" hidden>
             <label>Plannerの通院予定<select id="clinicalVisitSelect"><option value="">通院予定を選択</option></select></label>
-            <label>集計開始日（前回受診日）<input id="clinicalVisitStart" type="date"></label>
+            <label>集計開始日（前回受診日）<span class="clinical-date-shell" id="clinicalVisitStartShell"><span id="clinicalVisitStartDisplay" aria-hidden="true" hidden></span><input id="clinicalVisitStart" type="date"></span></label>
             <p id="clinicalVisitHint"></p><p>前回と今回の受診日を含めて集計する。予約日が未来の場合は今日まで。区分は期間の選択に使い、他の症状を隠さない。</p>
         </div>
         <label for="clinicalText">自動生成された記録</label>
@@ -885,7 +884,67 @@
 
 
 
-    <div id="archiveBackupCard" class="card backup-card archive-classified-only">
+
+
+</section>
+
+    <section id="settingsPage" class="app-page">
+        <div class="settings-page-heading"><div class="title"><h1>Settings</h1><p>Personal configuration</p></div><button type="button" id="settingsBackButton" class="meridian-settings-back">戻る</button></div>
+<section id="journalProfile" class="card journal-profile"><div class="meta-label">CLINICAL PROFILE</div><h2>既往歴・常用薬</h2><p class="journal-hint">カルテの登録情報。本人が入力した既往歴・常用薬を受診まとめに表示する。服薬ボタンの設定とは別に管理する。</p>
+<label>既往歴・持病（1行に1項目）<textarea id="journalHistory" rows="3" placeholder="任意"></textarea></label>
+<label>常用薬・定期薬（1行に1項目）<textarea id="journalMedication" rows="3" placeholder="任意"></textarea></label><button type="button" id="journalProfileSave" class="journal-primary">登録情報を保存</button><p id="journalProfileStatus" role="status" aria-live="polite"></p></section>
+    <div class="card medication-settings-card">
+        <div class="meta-label">HEALTH CONFIGURATION</div>
+        <h2>Medication Settings</h2>
+        <p class="settings-description">Meridianに表示する定時薬と頓服を管理する。過去の服薬記録は削除されない。</p>
+        <div class="medication-setting-form">
+            <input id="medicationSettingName" class="archive-input" maxlength="60" placeholder="薬剤名">
+            <select id="medicationSettingType" class="archive-select"><option value="daily">定時薬</option><option value="prn">頓服</option></select>
+            <input id="medicationSettingSlot" class="archive-input" maxlength="20" placeholder="服用枠（午前・夜など）">
+            <button id="addMedicationSetting" class="archive-save-btn" type="button">Add Medication</button>
+        </div>
+        <div id="medicationSettingsList" class="medication-settings-list"></div>
+    </div>
+
+    <div id="weatherStationCard" class="card weather-station-card">
+        <div class="weather-station-header">
+            <div>
+                <div class="meta-label">LOCAL WEATHER STATION</div>
+                <h2>Weather Location</h2>
+            </div>
+            <div class="weather-station-status">OPEN-METEO</div>
+        </div>
+
+        <p class="weather-station-description">
+            市区町村名を登録すると、その地点の気象・気圧をWeatherとConditionへ同期する。
+        </p>
+
+        <label class="weather-station-field" for="weatherRegionInput">
+            <span>観測する市区町村</span>
+            <input
+                id="weatherRegionInput"
+                type="text"
+                inputmode="search"
+                autocomplete="address-level2"
+                maxlength="80"
+                placeholder="例：吹田市"
+            >
+        </label>
+
+        <p id="weatherResolvedLocation" class="weather-resolved-location">
+            現在の観測地点：大阪市・大阪府（従来設定）
+        </p>
+
+        <button id="saveWeatherLocation" class="weather-location-save" type="button">
+            Save Weather Location
+        </button>
+
+        <p id="weatherLocationStatus" class="weather-location-message" aria-live="polite">
+            地域変更時だけ地点検索を行い、通常は保存済み座標を使う。
+        </p>
+    </div>
+
+    <div id="archiveBackupCard" class="card backup-card">
         <div class="backup-card-header">
             <div>
                 <div class="meta-label">Safety System</div>
@@ -955,59 +1014,8 @@
 
     </div>
 
-    <div class="card medication-settings-card archive-classified-only">
-        <div class="meta-label">HEALTH CONFIGURATION</div>
-        <h2>Medication Settings</h2>
-        <p class="settings-description">Meridianに表示する定時薬と頓服を管理する。過去の服薬記録は削除されない。</p>
-        <div class="medication-setting-form">
-            <input id="medicationSettingName" class="archive-input" maxlength="60" placeholder="薬剤名">
-            <select id="medicationSettingType" class="archive-select"><option value="daily">定時薬</option><option value="prn">頓服</option></select>
-            <input id="medicationSettingSlot" class="archive-input" maxlength="20" placeholder="服用枠（午前・夜など）">
-            <button id="addMedicationSetting" class="archive-save-btn" type="button">Add Medication</button>
-        </div>
-        <div id="medicationSettingsList" class="medication-settings-list"></div>
-    </div>
 
-    <div id="weatherStationCard" class="card weather-station-card archive-classified-only">
-        <div class="weather-station-header">
-            <div>
-                <div class="meta-label">LOCAL WEATHER STATION</div>
-                <h2>Weather Location</h2>
-            </div>
-            <div class="weather-station-status">OPEN-METEO</div>
-        </div>
-
-        <p class="weather-station-description">
-            市区町村名を登録すると、その地点の気象・気圧をWeatherとConditionへ同期する。
-        </p>
-
-        <label class="weather-station-field" for="weatherRegionInput">
-            <span>観測する市区町村</span>
-            <input
-                id="weatherRegionInput"
-                type="text"
-                inputmode="search"
-                autocomplete="address-level2"
-                maxlength="80"
-                placeholder="例：吹田市"
-            >
-        </label>
-
-        <p id="weatherResolvedLocation" class="weather-resolved-location">
-            現在の観測地点：大阪市・大阪府（従来設定）
-        </p>
-
-        <button id="saveWeatherLocation" class="weather-location-save" type="button">
-            Save Weather Location
-        </button>
-
-        <p id="weatherLocationStatus" class="weather-location-message" aria-live="polite">
-            地域変更時だけ地点検索を行い、通常は保存済み座標を使う。
-        </p>
-    </div>
-
-
-</section>
+    </section>
 
     <dialog id="plannerVisitDialog" aria-labelledby="plannerPlanHeading" class="planner-plan-dialog">
       <form id="plannerVisitEditor" class="planner-visit-editor">
@@ -1160,13 +1168,13 @@
 
 <script src="js/boot.js?v=3.0.0"></script>
 <script src="js/sounds.js?v=3.1.0"></script>
-<script src="js/navigation.js?v=3.6.1"></script>
+<script src="js/navigation.js?v=3.9.5"></script>
 <script src="js/relationship.js?v=3.5.2-bugfix"></script>
 <script src="js/mission.js?v=3.6.1"></script>
 
 <script src="js/cycle-core.js?v=3.5.2-bugfix"></script>
-<script src="js/clinical-review.js?v=3.9.4"></script>
-<script src="js/planner.js?v=3.9.4"></script>
+<script src="js/clinical-review.js?v=3.9.5"></script>
+<script src="js/planner.js?v=3.9.5"></script>
 <script src="js/holidays.js?v=1.0.0"></script>
 <script src="js/medication-knowledge.js?v=3.5.2-bugfix"></script>
 <script src="js/medication-settings.js?v=1.0.0"></script>
@@ -1201,8 +1209,8 @@
 <script src="js/archive.js?v=3.6.1"></script>
 <script src="js/intel-vault.js?v=3.6.1"></script>
 <script src="js/update.js?v=1.9.1-album-hotfix"></script>
-<script src="js/clinical-journal.js?v=3.9.4"></script>
-<script src="js/backup.js?v=3.9.4"></script>
+<script src="js/clinical-journal.js?v=3.9.5"></script>
+<script src="js/backup.js?v=3.9.5"></script>
 
     <!-- Meridian Updater -->
     <div
@@ -1286,6 +1294,6 @@
     <script src="js/photo-backup.js"></script>
     <script src="js/photo-restore.js?v=3.5.2-bugfix"></script>
 
-    <script src="js/clinical-summary.js?v=3.9.4"></script>
+    <script src="js/clinical-summary.js?v=3.9.5"></script>
 </body>
 </html>

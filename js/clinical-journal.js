@@ -100,6 +100,7 @@ function init(){
  let pastShown=20,latestCourse=[];
  const status=$("journalStatus");const storage=root.localStorage;
  const alert=t=>{status.textContent=t;};
+ const profileAlert=t=>{const target=$("journalProfileStatus");if(target)target.textContent=t;else alert(t);};
  const event=()=>root.dispatchEvent(new Event("meridianClinicalJournalUpdated"));
  const inputFields=["temperature","systolic","diastolic","pulse"];
  const fields={temperature:$("journalTemp"),systolic:$("journalSBP"),diastolic:$("journalDBP"),pulse:$("journalPulse")};
@@ -172,7 +173,8 @@ function init(){
  $("journalNow").addEventListener("click",()=>{formDirty=true;setJournalDate(localValue(new Date()));});
  $("journalCancel").addEventListener("click",()=>{resetForm();alert("編集を中止した。");});
  $("journalProfile").addEventListener("input",()=>profileDirty=true);
- $("journalProfileSave").addEventListener("click",()=>{try{const data=read(storage);if(profileSource!==JSON.stringify(data.profile)&&!root.confirm("別画面で登録情報が変更された。今の入力で上書きする？"))return;data.profile={history:parseList($("journalHistory").value),medications:parseList($("journalMedication").value)};write(storage,data);loadProfile(true);event();alert("登録情報を保存した。");}catch(e){alert(e.message);}});
+ $("openSettingsButton")?.addEventListener("click",()=>{try{loadProfile();}catch(e){profileAlert(e.message);}});
+ $("journalProfileSave").addEventListener("click",()=>{try{const data=read(storage);if(profileSource!==JSON.stringify(data.profile)&&!root.confirm("別画面で登録情報が変更された。今の入力で上書きする？"))return;data.profile={history:parseList($("journalHistory").value),medications:parseList($("journalMedication").value)};write(storage,data);loadProfile(true);event();profileAlert("登録情報を保存した。");}catch(e){profileAlert(e.message);}});
  $("journalForm").addEventListener("submit",ev=>{ev.preventDefault();try{
   const data=read(storage),old=editing?data.entries.find(e=>e.id===editing):null;
   if(editing&&!old)throw new Error("編集対象の記録はもう存在しない。");
