@@ -24,14 +24,16 @@ const relationship = {
 // 初回起動日
 //========================
 
+const MERIDIAN_MAX_PARTNER_LEVEL = 20;
+
 function normalizeRelationshipProgress() {
     relationship.totalTrust = Number(relationship.totalTrust) || 0;
 
     relationship.level =
-        Math.floor(relationship.totalTrust / 100) + 1;
+        Math.max(1, Math.min(MERIDIAN_MAX_PARTNER_LEVEL, Math.floor(relationship.totalTrust / 100) + 1));
 
     relationship.affinity =
-        relationship.totalTrust % 100;
+        relationship.level === MERIDIAN_MAX_PARTNER_LEVEL ? 100 : Math.max(0, relationship.totalTrust % 100);
 }
 
 function initializeRelationship(){
@@ -103,7 +105,7 @@ function renderRelationship(){
     if(affinity){
 
         affinity.textContent =
-            relationship.affinity + "%";
+            (relationship.level === MERIDIAN_MAX_PARTNER_LEVEL ? "MAX" : relationship.affinity + "%");
 
     }
 
@@ -149,6 +151,7 @@ function addTrust(value, awardKey){
     }
 
     if (awardKey && relationship.dailyAwards[awardKey]) return false;
+    const previousLevel = relationship.level;
 
     relationship.trustToday += value;
 
@@ -161,6 +164,7 @@ function addTrust(value, awardKey){
     saveRelationship();
 
     renderRelationship();
+    if (relationship.level !== previousLevel) window.dispatchEvent(new Event("meridianRelationshipLevelChanged"));
 
     return true;
 

@@ -48,11 +48,6 @@ window.MeridianCommanderPersonality = {
     ]
 };
 
-function commanderGetPersonalityLine(affinity) {
-    const blocks = window.MeridianCommanderPersonality.relationship;
-    const block = blocks.find(function (item) {
-        return affinity >= item.min;
-    });
-
-    return window.MeridianCommanderEngine.pick(block ? block.lines : [""]);
+function commanderGetPersonalityLine(partnerLevel, now = new Date()) {
+    return window.MeridianPartnerVoice.report(partnerLevel, now);
 }

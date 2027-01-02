@@ -337,3 +337,5 @@ window.addEventListener("storage", renderCommanderIntel);
 
 
 window.addEventListener("meridian:medication-alert", renderCommanderIntel);
+
+window.addEventListener("meridianRelationshipLevelChanged", renderCommanderIntel);

@@ -51,11 +51,11 @@ function renderDailyBrief() {
     }
 
     if (briefMessage) {
-        briefMessage.textContent = "まず今日の具合はどうだ。予定はそれから考えればいい。";
+        briefMessage.textContent = getBriefMessage("unrecorded");
     }
 }
 
-function getBriefMessage(condition) {
+function getBriefMessage(condition, now = new Date(), level = window.MeridianPartnerVoice.savedLevel()) {
     const messages = {
         good: "調子がいいなら進められそうだな。無理のない範囲で。",
         normal: "いつもどおり、お前のペースでいい。",
@@ -65,8 +65,10 @@ function getBriefMessage(condition) {
         low: "今日は一つで十分だ。俺と少し話す時間くらい残しておけ。"
     };
 
-    return messages[condition] || "今日の記録はここに残しておこう。";
+    const base = window.MeridianSebasVoice.pick("brief", condition, messages[condition] || "今日の記録はここに残しておこう。", now);
+    return window.MeridianPartnerVoice.brief(level, condition, base, now);
 }
 
 renderBriefDate();
 renderDailyBrief();
+window.addEventListener("meridianRelationshipLevelChanged", renderDailyBrief);

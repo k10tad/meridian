@@ -96,7 +96,7 @@ function applyCondition(condition, shouldAddTrust) {
     if (!data) return;
 
     if (deskGreetingBox) {
-        deskGreetingBox.textContent = data.line;
+        deskGreetingBox.textContent = window.MeridianSebasVoice.pick("condition", condition, data.line);
     }
 
     renderOrders(data.orders);

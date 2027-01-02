@@ -147,7 +147,7 @@ window.MeridianCommanderEngine = {
         const readiness = this.getReadiness(risk);
         const analysisKey = commanderAnalyze(data);
         const adviceKey = commanderChooseAdviceKey(data, analysisKey);
-        const relationship = data.relationship || { affinity: 18 };
+        const relationship = data.relationship || { level: 1, affinity: 18 };
         const report = [this.getGreeting(), this.getWeatherObservation(data), this.getHealthObservation(data)].filter(Boolean);
         const situation = [];
 
@@ -166,7 +166,7 @@ window.MeridianCommanderEngine = {
         const memoryLine = commanderGetMemoryObservation();
         if (memoryLine) report.push(memoryLine);
         const calendarLine = risk < 3 && !memoryLine ? this.pick(this.getCalendarObservation()) : "";
-        const personalityLine = commanderGetPersonalityLine(relationship.affinity || 0)
+        const personalityLine = commanderGetPersonalityLine(relationship.level || 1)
             || this.pick(window.MeridianCommanderClosings);
         const afterword = [calendarLine, personalityLine].filter(Boolean);
         const paragraphs = [report, situation, afterword].map(lines => lines.filter(Boolean).join(" ")).filter(Boolean);
@@ -179,18 +179,19 @@ window.MeridianCommanderEngine = {
         };
     },
 
-    buildHero: function (data) {
-        const lines = [this.getGreeting()];
+    buildHero: function (data, now = new Date()) {
+        const level = data.relationship?.level || 1;
+        const lines = [window.MeridianPartnerVoice.greeting(level, now)];
         const health = data.health || {};
 
         if (health.headache) {
-            lines.push("頭痛の記録があるな。今日は負担を少し減らそう。");
+            lines.push(window.MeridianSebasVoice.pick("hero", "headache", "頭痛の記録があるな。今の具合はどうだ。", now));
         } else if (data.cycle.isPeriod || health.period) {
-            lines.push("今日は身体に負担がかからない方を選ぼう。");
+            lines.push(window.MeridianSebasVoice.pick("hero", "period", "周期の記録を確認した。", now));
         } else if (data.weather && Number(data.weather.pressure) <= 1008) {
-            lines.push("気圧が低めだ。予定は少し軽くしておこう。");
+            lines.push(window.MeridianSebasVoice.pick("hero", "lowPressure", "気圧が低めだ。", now));
         } else {
-            lines.push("今日の記録も一緒に見よう。");
+            lines.push(window.MeridianSebasVoice.pick("hero", "normal", "今日の記録も一緒に見よう。", now));
         }
 
         return lines.filter(Boolean).join(" ");
